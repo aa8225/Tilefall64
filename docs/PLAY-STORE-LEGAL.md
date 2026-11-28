@@ -8,8 +8,8 @@ wide launch is worth the cost.
 
 ## 1. Things you must do before publishing
 
-- [ ] **YOU: fill the placeholders** in `privacy.html` and `store/listing.md`:
-      `[COMPANY NUMBER]`, `[REGISTERED OFFICE ADDRESS]`, `[CONTACT EMAIL]`.
+- [x] Company number and registered office added to `privacy.html` and `licences.html`.
+- [ ] **YOU: fill `[CONTACT EMAIL]`** in `privacy.html` and `store/listing.md`.
       UK company law (Companies Act 2006 and the Company, LLP and Business Names
       Regulations 2015) requires a company's website to show its registered name,
       number, place of registration and registered office.
