@@ -26,7 +26,7 @@ No ads. No in-app purchases. No accounts. No tracking: the game collects no data
 
 **Category:** Games > Arcade
 **Tags (pick up to 5 in Console):** Arcade, Puzzle, Retro, Offline, Single player
-**Contact email:** [CONTACT EMAIL] (shown publicly)
+**Contact email:** info@aasoftware.uk (shown publicly)
 **Website:** https://tilefall.aasoftware.uk/
 **Privacy policy:** https://tilefall.aasoftware.uk/privacy.html
 
