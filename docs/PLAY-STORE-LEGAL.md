@@ -15,9 +15,9 @@ wide launch is worth the cost.
       number, place of registration and registered office.
 - [ ] **YOU: check the privacy policy is live** at `https://tilefall.aasoftware.uk/privacy.html`
       after merging (GitHub Pages publishes it). Play needs a public, non-PDF URL.
-- [ ] **YOU: confirm the music is original.** The melodies in `game.js` are
-      written as note lists. If any were transcribed or adapted from an existing
-      song or game tune, they need a licence or replacing.
+- [ ] **YOU: check the AI-generated music** (see "Music" in section 3):
+      the AI tool's terms allow commercial use, and no tune sounds like an
+      existing song or game theme.
 - [ ] **YOU: run a trade mark search for "Tilefall"** (see section 3) and decide
       whether to register it.
 - [ ] **YOU: answer the trader question** in Play Console (EU Digital Services Act).
@@ -71,16 +71,29 @@ characters, logos or brands appear. The "BEDROOM 1985" scene shows a generic,
 unbranded home computer.
 
 **Sound.** All sound effects and music are synthesised live in code; there are
-no sample files. See the music check in section 1.
+no sample or recorded audio files.
+
+**Music (AI-generated).** The melodies are note lists in `game.js` that were
+generated with an AI tool, then played by the game's own synthesiser.
+- *Tool terms:* check the terms of the tool used allow commercial use and give
+  you rights in the output (most paid AI tools do; some free tiers don't).
+- *Ownership is uncertain:* UK law (CDPA 1988 s.9(3)) treats a computer-generated
+  work as owned by the person who made the arrangements for it, but how this
+  applies to modern AI is untested and under government review. In the US, purely
+  AI-generated material is not protected by copyright. So others may be free to
+  reuse the tunes; that doesn't stop you using them.
+- *Resemblance:* AI can reproduce well-known melodies. Listen through every
+  tune (title, game, bonus) and if any sounds like an existing song or game
+  theme, change the notes. Reworking the tunes yourself also strengthens your
+  ownership.
 
 **Text.** Scene "thoughts" are short original lines. "Pale blue dot" (in the
 README) is a phrase associated with Carl Sagan; a short phrase like this is not
 protected by copyright, and the game itself uses its own wording ("PALE DOT").
 
-**AI-assisted work.** If parts of the game were made with AI tools, check the
-tool's terms give you ownership of the output (Anthropic's consumer and commercial
-terms assign output to the user). UK law (CDPA 1988 s.9(3)) also gives
-computer-generated works to the person who made the arrangements for them.
+**Other AI-assisted work.** The same points apply to any code or art made
+with AI tools: check the tool's terms, and expect weaker copyright protection
+for parts with little human input.
 
 ## 4. Privacy and data protection (UK GDPR, EU GDPR, Children's Code)
 
