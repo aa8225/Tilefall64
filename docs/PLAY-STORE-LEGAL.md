@@ -53,20 +53,16 @@ and software). Registering "Tilefall" in the UK costs about £170 online and
 protects the name. "64" on its own is a number; just never use Nintendo 64 or
 Commodore 64 logos, fonts or names in the game or its marketing.
 
-**Gameplay: the main thing to be aware of.** Tilefall's core loop (tiles
-tumbling down a ramp, caught on a paddle, tossed back, dropped into a 5-column
-bin, lines of three across, down or diagonal, wild flashing tiles) is very close
-to Atari's 1989 arcade game *Klax*, whose rights are now owned by Warner Bros.
+**Gameplay.** Tilefall belongs to the classic catch-and-match arcade genre.
 Game rules and mechanics as such are not protected by copyright in the UK or
 US (e.g. *Nova v Mazooma*, UK 2007), and many games share these ideas. What
 *is* protected is the specific expression: graphics, sounds, music, text, level
 layouts, names and overall look. Tilefall's art, scenes, music, text and name
-are its own, which is the right side of that line. US courts have found
-infringement where a clone copied a game's overall look very closely
-(*Tetris Holding v Xio*, 2012), so:
-- never mention Klax (or any other game) in the listing, screenshots, ads or game,
-- don't copy Klax's screen layout, colours, sounds, fonts or messages in future updates,
-- if Warner Bros ever complains, Play will usually forward the complaint; take
+are its own. US courts have found infringement where a clone copied another
+game's overall look very closely (*Tetris Holding v Xio*, 2012), so:
+- don't name or compare with other games in the listing, screenshots, ads or game,
+- keep future art, sounds, fonts and on-screen messages Tilefall's own,
+- if a rights holder ever complains, Play usually forwards the complaint; take
   advice then.
 
 **Art.** All in-game graphics are drawn in code by `game.js`; the icon, logo and
