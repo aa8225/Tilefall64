@@ -1,0 +1,118 @@
+# Builds the Android App Bundle (.aab) for Google Play.
+#
+# - Every push and pull request: builds the bundle to prove it still builds
+#   (unsigned, nothing published).
+# - "Run workflow" button (Actions tab) or pushing a tag like v1.0.0:
+#   builds a SIGNED bundle with your upload key from the repository
+#   secrets and attaches it to the run as a download.
+#
+# Secrets needed for signing (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64   the upload keystore (.jks), base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD keystore password
+#   ANDROID_KEY_ALIAS         key alias (e.g. upload)
+#   ANDROID_KEY_PASSWORD      key password
+# See ANDROID.md for how to create them.
+name: Android bundle
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: "Version name shown to players (e.g. 1.0.1)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install Capacitor
+        run: npm ci
+
+      - name: Copy the game into the Android project
+        run: npm run sync
+
+      - name: Decide version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.versionName }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then NAME="${GITHUB_REF_NAME#v}";
+          elif [ -n "$INPUT_VERSION" ]; then NAME="$INPUT_VERSION";
+          else NAME="0.0.0-ci"; fi
+          if ! printf '%s' "$NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'; then
+            echo "::error::Version name must look like 1.2.3"; exit 1
+          fi
+          # Play needs a higher versionCode on every upload; the run number
+          # always goes up. The +100 leaves room for hand-built uploads.
+          echo "code=$(( RUN_NUMBER + 100 ))" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Restore upload key
+        id: key
+        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing; see ANDROID.md"; exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "file=$RUNNER_TEMP/upload.jks" >> "$GITHUB_OUTPUT"
+
+      - name: Build release bundle
+        working-directory: android
+        env:
+          TILEFALL_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          TILEFALL_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TILEFALL_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TILEFALL_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease \
+            -PversionCode=${{ steps.ver.outputs.code }} \
+            -PversionName=${{ steps.ver.outputs.name }}
+
+      - name: Check the bundle is signed
+        if: steps.key.outputs.file != ''
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::Bundle is not signed"; exit 1; }
+
+      - name: Remove key from runner
+        if: always() && steps.key.outputs.file != ''
+        run: rm -f "${{ steps.key.outputs.file }}"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.file != ''
+        with:
+          name: tilefall64-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30

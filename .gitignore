@@ -1,0 +1,15 @@
+# Dependencies and generated web bundle
+node_modules/
+www/
+
+# Signing secrets: NEVER commit these
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+android/keystore.properties
+
+# Build output
+*.aab
+*.apk

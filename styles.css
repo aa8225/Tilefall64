@@ -275,3 +275,52 @@ svg {
   height: 22px;
   fill: currentColor;
 }
+
+/* Privacy and licence links at the foot of the share panel */
+.legal {
+  margin: 0;
+  font-size: 8px;
+}
+.legal a {
+  color: #9eefff;
+}
+
+/* ---------- Privacy and licence pages ---------- */
+.doc {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #c8ffe0;
+}
+.doc h1,
+.doc h2 {
+  font-family: "Press Start 2P", monospace;
+  color: #ffd23a;
+  line-height: 1.6;
+}
+.doc h1 {
+  font-size: 16px;
+}
+.doc h2 {
+  font-size: 11px;
+  margin-top: 32px;
+}
+.doc a {
+  color: #9eefff;
+}
+.doc pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+  background: #0b2a1e;
+  padding: 12px;
+  border-radius: 6px;
+}
+body.docpage {
+  overflow: auto;
+  height: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
