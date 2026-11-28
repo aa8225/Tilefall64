@@ -1,0 +1,12 @@
+{
+  "appId": "uk.aasoftware.tilefall64",
+  "appName": "Tilefall 64",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false,
+    "backgroundColor": "#02140d"
+  }
+}

@@ -2852,8 +2852,23 @@
       return true;
     }
   })();
+  // Inside the Android app (Capacitor) the page address is a private
+  // https://localhost one, so the app shares its Google Play page instead.
+  const PLAY_URL = "https://play.google.com/store/apps/details?id=uk.aasoftware.tilefall64";
+  const NATIVE = (() => {
+    try {
+      return !!(window.Capacitor && window.Capacitor.isNativePlatform());
+    } catch (e) {
+      return false;
+    }
+  })();
+  const nativeShare = () => (NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.Share) || null;
   const shareUrl = () =>
-    inFrame || !/^https?:$/.test(location.protocol) ? ART_URL : location.href.split("#")[0];
+    NATIVE
+      ? PLAY_URL
+      : inFrame || !/^https?:$/.test(location.protocol)
+      ? ART_URL
+      : location.href.split("#")[0];
 
   // The share panel: QR code, copy link, send, install.
   const $ = (id) => document.getElementById(id),
@@ -2874,9 +2889,9 @@
     } catch (e) {
       $("qr").hidden = true;
     }
-    bSend.hidden = !(navigator.share && !inFrame);
+    bSend.hidden = !(nativeShare() || (navigator.share && !inFrame));
     bCopy.textContent = "COPY LINK";
-    bInstall.hidden = standalone();
+    bInstall.hidden = NATIVE || standalone();
     itext.hidden = true;
     shareEl.hidden = false;
     bCopy.focus();
@@ -2904,6 +2919,11 @@
 
   // Open the phone's own share sheet (WhatsApp, Messages, email...).
   bSend.addEventListener("click", () => {
+    const ns = nativeShare();
+    if (ns) {
+      ns.share({ title: "Tilefall 64", text: "Play Tilefall 64 by AA Software Ltd!", url: shareUrl() }).catch(() => {});
+      return;
+    }
     try {
       navigator
         .share({ title: "Tilefall 64", text: "Play Tilefall 64 by AA Software Ltd!", url: shareUrl() })

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the app's private cache can ever be shared through the
+     FileProvider (the game shares text links, not files). -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="share_cache" path="share/" />
+</paths>
