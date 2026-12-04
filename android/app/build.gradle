@@ -27,7 +27,7 @@ def hasReleaseKey = releaseStoreFile != null && file(releaseStoreFile).exists()
 // Version numbers. Every upload to Play needs a higher versionCode; CI
 // passes -PversionCode=<n>, or edit the defaults here.
 def appVersionCode = (project.findProperty('versionCode') ?: '1') as int
-def appVersionName = (project.findProperty('versionName') ?: '1.0.0') as String
+def appVersionName = (project.findProperty('versionName') ?: '1.1.0') as String
 
 android {
     namespace = "uk.aasoftware.tilefall64"

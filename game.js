@@ -79,6 +79,22 @@
     g: GLY[i],
   }));
 
+  // FESTIVE SEASON: from 1 December to 6 January the game dresses up for
+  // Christmas (snow-capped tiles, falling snow, fairy lights, a candy-cane
+  // paddle, a festive colour scheme and sleigh bells in the music). It is
+  // decided by the device's own date, so it switches itself on and off with
+  // no update needed. Adding ?festive=1 or ?festive=0 to the web address
+  // forces it on or off for testing.
+  const FESTIVE = (() => {
+    try {
+      const q = new URLSearchParams(location.search).get("festive");
+      if (q === "1" || q === "0") return q === "1";
+    } catch (e) {}
+    const d = new Date(),
+      m = d.getMonth();
+    return m === 11 || (m === 0 && d.getDate() <= 6);
+  })();
+
     // ======================================================================
     // 2. SAVED DATA AND GAME STATE
     // Scores and settings are stored on the player's own device only
@@ -188,6 +204,13 @@
       ctx.fillRect(x, y + h - 1, w, 1);
       ctx.fillRect(x + w - 1, y, 1, h);
     }
+    // Festive season: a cap of snow on top, with little drips on big tiles.
+    if (FESTIVE && !back && h >= 6 && w >= 8) {
+      ctx.fillStyle = ci === 6 ? "#c8ecff" : "#f4fbff";
+      ctx.fillRect(x + 1, y, w - 2, h >= 10 ? 2 : 1);
+      if (h >= 10)
+        for (let i = 2; i < w - 3; i += 4) ctx.fillRect(x + i, y + 2, 2, (x + i) % 3 ? 1 : 2);
+    }
     if (!back && w >= 18 && h >= 10) {
       ctx.fillStyle = p.dk;
       const ox = x + Math.floor(w / 2) - 3,
@@ -213,6 +236,64 @@
     ctx.fillText(s, x + 1, y + 1);
     ctx.fillStyle = c || "#fff";
     ctx.fillText(s, x, y);
+  }
+
+  // FESTIVE EXTRAS (only drawn when FESTIVE is on).
+  // Snowflakes that fall gently over every scene.
+  const FLAKES = Array.from({ length: 46 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    ph: Math.random() * 6.28,
+    s: 0.5 + Math.random(),
+  }));
+  function festiveSnow(dt) {
+    const t = now / 1000;
+    for (const p of FLAKES) {
+      p.y += 14 * dt * p.s;
+      p.x += Math.sin(t * 0.8 + p.ph) * 6 * dt;
+      if (p.y > H) {
+        p.y = -2;
+        p.x = Math.random() * W;
+      }
+      ctx.fillStyle = p.s > 1.2 ? "#ffffff" : "rgba(235,248,255,.75)";
+      const sz = p.s > 1.2 ? 2 : 1;
+      ctx.fillRect(p.x | 0, p.y | 0, sz, sz);
+    }
+  }
+
+  // A string of twinkling fairy lights hanging along row y.
+  const BULBS = ["#ff4a4a", "#4ae070", "#ffd23a", "#4aa8ff"];
+  function lights(y) {
+    ctx.fillStyle = "#1e4a2a";
+    for (let x = 0; x < W; x++) ctx.fillRect(x, y + Math.round(3 * Math.abs(Math.sin((x * Math.PI) / 24))), 1, 1);
+    for (let i = 0, x = 12; x < W; x += 24, i++)
+      for (const bx of [x - 6, x + 6]) {
+        const k = i * 2 + (bx > x ? 1 : 0),
+          by = y + Math.round(3 * Math.abs(Math.sin((bx * Math.PI) / 24))),
+          on = (((now / 380) | 0) + k) % 3 !== 0,
+          c = BULBS[k % 4];
+        ctx.fillStyle = "#2a2a2a";
+        ctx.fillRect(bx - 1, by + 1, 2, 1);
+        if (on) {
+          ctx.globalAlpha = 0.3;
+          ctx.fillStyle = c;
+          ctx.fillRect(bx - 2, by + 1, 4, 5);
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = on ? c : shade(c, -0.55);
+        ctx.fillRect(bx - 1, by + 2, 2, 3);
+        if (on) {
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(bx - 1, by + 2, 1, 1);
+        }
+      }
+  }
+
+  // A lumpy line of settled snow sitting on top of a ledge at row y.
+  function snowLedge(x0, y, w) {
+    ctx.fillStyle = "#f4fbff";
+    ctx.fillRect(x0, y - 1, w, 2);
+    for (let x = x0 + 2; x < x0 + w - 4; x += 7) ctx.fillRect(x, y - 2, 4 + (x % 3), 1);
   }
 
   // Format a score as six digits, e.g. 001250.
@@ -952,6 +1033,13 @@
     if (!t.th) t.th = THO[i];
   });
 
+  // Festive season: ramps and bins trimmed in holly red, pine green, gold
+  // and frost instead of each scene's usual accent colour.
+  if (FESTIVE) {
+    const XMAS = ["#ff5a50", "#5ae07a", "#ffd23a", "#c8f0ff"];
+    TH.forEach((t, i) => (t.acc = XMAS[i % 4]));
+  }
+
   // Plain rectangle on the scene canvas (used for the bedroom window).
   function sky0(x, y, w, h, c) {
     R(c, x, y, w, h);
@@ -1224,6 +1312,37 @@
     gn.connect(dst);
     s.start(t);
     s.stop(t + dur + 0.02);
+  }
+
+  // Festive season instruments.
+  // A glockenspiel-style bell: a pure tone plus two quieter, higher
+  // "metal bar" overtones, all ringing away rather than holding.
+  function bell(f, t, len, v) {
+    for (const [r, a, d] of [
+      [1, 1, 1],
+      [2.76, 0.3, 0.45],
+      [5.4, 0.12, 0.2],
+    ]) {
+      if (f * r > 12000) continue;
+      const o = ac.createOscillator(),
+        gn = ac.createGain();
+      o.type = "sine";
+      o.frequency.value = f * r;
+      gn.gain.setValueAtTime(0.0001, t);
+      gn.gain.exponentialRampToValueAtTime(v * a, t + 0.004);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + len * d);
+      o.connect(gn);
+      gn.connect(mGain);
+      o.start(t);
+      o.stop(t + len * d + 0.03);
+    }
+  }
+
+  // Sleigh bells: a bright shake of noise with a few tiny jingles in it.
+  function sleigh(t, v) {
+    noise(t, 0.08, v * 1.4, 8000, mGain);
+    for (const fr of [3900, 5200, 6600])
+      tone("sine", fr * (0.97 + Math.random() * 0.06), t + Math.random() * 0.012, 0.05, v * 0.22, mGain);
   }
 
   // THE MUSIC
@@ -1561,17 +1680,23 @@
       if (st % 4 === 0) tone("triangle", mf(rt + [0, 7, 12, 7][st >> 2]), t, sp * 3.5, 0.42, mGain);
     } else if (st % 2 === 0)
       tone("triangle", mf(rt + [0, 12, 7, 12][(st >> 1) % 4]), t, sp * 1.6, 0.42, mGain);
-    const ap = ARPS[sg.as];
-    tone(P12, mf(sg.ch[b][ap[st % ap.length]] + 12 + tr), t, sp * 0.8, 0.05, mGain);
+    // Same notes all year round. In the festive season the arpeggio becomes
+    // a twinkling celesta, the melody is doubled by a glockenspiel an octave
+    // up, and the hi-hats become sleigh bells.
+    const ap = ARPS[sg.as],
+      an = mf(sg.ch[b][ap[st % ap.length]] + 12 + tr);
+    if (FESTIVE) bell(an, t, 0.45, 0.045);
+    else tone(P12, an, t, sp * 0.8, 0.05, mGain);
     const lw = [P25, P50, P12][sg.lw];
     for (const e of sg.mel[b])
       if (e[0] === st) {
-        tone(lw, mf(e[1] + tr), t, e[2] * sp * 0.92, 0.15, mGain, 0, e[2] >= 3);
+        tone(lw, mf(e[1] + tr), t, e[2] * sp * 0.92, FESTIVE ? 0.1 : 0.15, mGain, 0, e[2] >= 3);
+        if (FESTIVE) bell(mf(e[1] + tr + 12), t, Math.max(0.7, e[2] * sp * 2.5), 0.09);
         if (sg.echo) tone(lw, mf(e[1] + tr), t + sp * 3, e[2] * sp * 0.8, 0.05, mGain);
       }
     const kick = () => tone("sine", 150, t, 0.13, 0.7, mGain, 40),
       snare = (v) => noise(t, 0.12, v, 1800, mGain),
-      hat = (d, v) => noise(t, d, v, 7000, mGain);
+      hat = FESTIVE ? (d, v) => sleigh(t, Math.min(0.09, v * 1.3)) : (d, v) => noise(t, d, v, 7000, mGain);
     if (sg.ds === 0) {
       if (st === 0 || st === 8 || (b & 1 && st === 14)) kick();
       if (st === 4 || st === 12) snare(0.25);
@@ -2341,6 +2466,11 @@
     ctx.strokeStyle = T.acc;
     ctx.globalAlpha = 0.7;
     ctx.strokeRect(13.5, BY - 1.5, 153, CH * 5 + 3);
+    if (FESTIVE) {
+      ctx.globalAlpha = 1;
+      snowLedge(13, BY - 2, 155);
+      ctx.globalAlpha = 0.12;
+    }
     ctx.globalAlpha = 0.12;
     ctx.fillStyle = T.acc;
     for (let c = 1; c < 5; c++) ctx.fillRect(15 + c * 30, BY, 1, CH * 5);
@@ -2355,12 +2485,21 @@
     ctx.globalAlpha = 1;
     for (let i = 0; i < S.stack.length; i++) tile(px + 1, PY - (i + 1) * 6, 28, 6, S.stack[i]);
     if (S.stack.length >= 5 && S.state === "play" && blink()) txt("FULL", px + 15, PY - 40, "#ff6060");
-    ctx.fillStyle = "#c8c8d8";
-    ctx.fillRect(px, PY, 30, 5);
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(px, PY, 30, 1);
-    ctx.fillStyle = "#5a5a74";
-    ctx.fillRect(px, PY + 4, 30, 1);
+    if (FESTIVE) {
+      // Candy-cane paddle: diagonal red and white stripes.
+      for (let r = 0; r < 5; r++)
+        for (let i = 0; i < 30; i++) {
+          ctx.fillStyle = ((i + r) >> 2) & 1 ? (r === 4 ? "#8a1a1a" : "#e8403c") : r === 4 ? "#a8a8b8" : "#fff";
+          ctx.fillRect(px + i, PY + r, 1, 1);
+        }
+    } else {
+      ctx.fillStyle = "#c8c8d8";
+      ctx.fillRect(px, PY, 30, 5);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(px, PY, 30, 1);
+      ctx.fillStyle = "#5a5a74";
+      ctx.fillRect(px, PY + 4, 30, 1);
+    }
     ctx.fillStyle = "#ffd23a";
     ctx.fillRect(px + 13, PY + 1, 4, 3);
     for (const d of S.debris) tile(d.x, d.y, 28, 6, d.col);
@@ -2381,6 +2520,7 @@
     // On score waves, show the gold colour next to the target.
     if (S.gold >= 0 && S.state !== "title") tile(84, 17, 12, 8, S.gold);
     txt("HI " + pad6(Math.max(hi, S.score)), 176, 17, "#b8b0d0", "right");
+    if (FESTIVE) lights(24);
   }
 
   // Dark strip behind on-screen messages.
@@ -2602,6 +2742,28 @@
     ctx.fillRect(0, 0, W, H);
     logo("TILEFALL", 20, 24, 5, 3, [0, 3, 2, 1, 4, 5, 0, 3], 0.1);
     logo("64", 63, 54, 8, 6, [1, 2], 0.7);
+    if (FESTIVE) {
+      // A Santa hat drops onto the first T once the logo has landed.
+      const p = Math.min(1, Math.max(0, (S.stateT - 1.3) / 0.3)),
+        hy = Math.round(-(1 - p) * (1 - p) * 40);
+      if (p > 0) {
+        ctx.fillStyle = "#c42a2a";
+        for (let y = 0; y < 9; y++) ctx.fillRect(20 + y, 13 + y + hy, 15 - y * 1.2, 1);
+        ctx.fillRect(29, 12 + hy, 6, 2);
+        ctx.fillRect(34, 13 + hy, 3, 2);
+        ctx.fillStyle = "#e8403c";
+        for (let y = 2; y < 9; y++) ctx.fillRect(21 + y, 13 + y + hy, 4, 1);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(18, 21 + hy, 19, 3);
+        ctx.fillStyle = "#d8e8f0";
+        ctx.fillRect(18, 23 + hy, 19, 1);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(36, 14 + hy, 3, 3);
+        ctx.fillRect(37, 13 + hy, 1, 5);
+        ctx.fillRect(35, 15 + hy, 5, 1);
+      }
+      lights(0);
+    }
     const sh = (S.stateT * 0.5) % 2;
     if (S.stateT > 1.5 && sh < 0.35) {
       const x = (20 + (sh / 0.35) * 150) | 0;
@@ -2643,6 +2805,7 @@
     }
     if (blink()) txt(S.armed ? "TAP TO PLAY" : "TAP TO START", 90, 250, "#ffd23a");
     txt("HI " + pad6(hi), 90, 270, "#b8b0d0");
+    if (FESTIVE) txt("MERRY CHRISTMAS!", 90, 285, ((now / 600) | 0) % 2 ? "#ff5a50" : "#5ae07a");
     txt("(C) 2026 AA SOFTWARE", 90, 300, "#5ee6a0");
   }
 
@@ -2662,6 +2825,7 @@
       );
     ctx.drawImage(bgc, 0, 0);
     drawParts(dt);
+    if (FESTIVE) festiveSnow(dt);
     {
       const T = TH[S.theme];
       if (T.live) T.live(pfrac(), now / 1000);
