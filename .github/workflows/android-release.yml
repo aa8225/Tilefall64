@@ -24,7 +24,7 @@ on:
       versionName:
         description: "Version name shown to players (e.g. 1.0.1)"
         required: true
-        default: "1.0.0"
+        default: "1.1.0"
 
 permissions:
   contents: read
