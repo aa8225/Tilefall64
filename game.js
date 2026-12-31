@@ -409,6 +409,19 @@
         circ("#d4cfa0", 139, 60, 1);
         ridge("#221a52", (x) => 250 + 14 * Math.sin(x * 0.05) + 9 * Math.sin(x * 0.13 + 1));
         ridge("#0e0b2a", (x) => 280 + 10 * Math.sin(x * 0.07 + 2) + 6 * Math.sin(x * 0.21));
+        // The Milky Way, a constellation and a cabin on the hill.
+        g.globalAlpha = 0.5;
+        for (let i = 0; i < 170; i++) {
+          const x = r() * W;
+          R(i % 4 ? "#6a5ab8" : "#c8b8ff", x, 176 - x * 0.75 + (r() + r() - 1) * 26, 1, 1);
+        }
+        g.globalAlpha = 1;
+        const plough = [[5, 62], [12, 58], [18, 62], [24, 66], [25, 75], [35, 76], [36, 66]];
+        plough.forEach(([x, y], i) => {
+          const [nx, ny] = plough[(i + 1) % 7];
+          if (i < 6) for (let k = 2; k < 8; k += 2) R("#4a4a90", x + ((nx - x) * k) / 9, y + ((ny - y) * k) / 9, 1, 1);
+          R("#ffffff", x, y, 2, 2);
+        });
       },
       live(pf, t) {
         // Moon glow, and a shooting star every few seconds.
@@ -424,6 +437,10 @@
             dot("#ffffff", 172 - k * 22 - c * 150 + i * 2, 40 + k * 26 + c * 60 - i * 0.8, 2, 1);
           }
         ctx.globalAlpha = 1;
+        // A lantern-lit airship drifting through the gap above the bin.
+        const ax = ((t * 6) % 230) - 30;
+        spr(["....vvvvvvvv....", "..vvsssvvvvvvv..", ".vvvvvvvvvvvvvvd", "..vvvvvvvvvvvv.d", "....vvvvvvvv....", "......n..n......", "......nyyn......"], ax, 183 + Math.sin(t) * 2);
+        if (fr(t, 1.5)) dot("#ff5050", ax + 15, 185 + Math.sin(t) * 2, 1, 1);
       },
     },
     // Sun setting over the sea, with gulls.
@@ -454,6 +471,16 @@
           const w = (30 - (y - 216) * 0.3) * (0.6 + r() * 0.5);
           R("#ffd870", 90 - w + (r() - 0.5) * 6, y, w * 2, 1);
         }
+        // Streaky clouds, a palm on the shore and a distant island.
+        for (const [x, y, w] of [[0, 70, 34], [6, 74, 22], [150, 96, 30], [140, 100, 34], [0, 128, 20], [160, 140, 20]])
+          R("#ff9a70", x, y, w, 2);
+        for (let x = 0; x < 34; x++) R("#6a2a5a", 146 + x, 211 - 9 * Math.sin((x / 34) * Math.PI), 1, 10);
+        for (let y = 104; y < 214; y++) R("#3a1438", 3 + Math.sin((y - 104) * 0.02) * 5, y, 3, 1);
+        for (const [dx, dy] of [[-12, 3], [13, 3], [-10, -5], [12, -6], [2, -9], [17, 9]])
+          for (let k = 0; k < 14; k++)
+            R(k % 3 ? "#3a1438" : "#5a2450", 5 + (dx * k) / 14, 103 + (dy * k) / 14 + (k * k) / 26, 3, 2);
+        R("#8a4a20", 3, 106, 3, 3);
+        R("#8a4a20", 7, 107, 3, 3);
       },
       live(pf, t) {
         // Glitter on the water, a passing sailboat and wheeling gulls.
@@ -474,6 +501,10 @@
           dot("#2a0f4f", gx, gy, 1, 1);
           dot("#2a0f4f", gx + 1, gy + up, 3, 1);
         }
+        // A dolphin leaping past the setting sun.
+        const d = (t % 7) / 1.6;
+        if (d < 1)
+          spr(d < 0.5 ? ["....kk..", "..kkkkkk", ".kkkkkk.", "kk......"] : ["kk......", ".kkkkk..", "..kkkkkk", "....k.kk"], 110 + d * 34, 196 - Math.sin(d * Math.PI) * 15);
       },
     },
     // Blue sky, clouds, rolling hills and trees.
@@ -516,6 +547,64 @@
           for (let d = 2; d < 17; d++)
             dot(d > 5 ? "#ffffff" : "#8a6a4a", 161 + Math.cos(a) * d, 185 + Math.sin(a) * d, d > 5 ? 2 : 1, d > 5 ? 2 : 1);
         }
+        // A kite on the breeze, grazing sheep and butterflies.
+        const kx = 156 + Math.sin(t * 0.9) * 6,
+          ky = 96 + Math.cos(t * 1.3) * 7;
+        for (let i = 0; i < 16; i++) dot("#ffffff", kx + 4 + i * 0.9, ky + 9 + i * 4 + Math.sin(i * 0.4 + t * 2) * 1.5, 1, 1);
+        spr(["...r...", "..rry..", ".rrryy.", "rrrryyy", ".yyyrr.", "..yyr..", "...y..."], kx, ky);
+        for (let i = 0; i < 3; i++) {
+          const x = 104 + i * 17 + Math.sin(t * 0.3 + i * 2) * 5,
+            y = Math.round(205 + 18 * Math.sin((x + 4) * 0.03 + 1)) - 6;
+          spr(fr(t + i, 0.7) ? [".www...", "wwwwwkk", "wwwwwk.", ".k.k..."] : [".www...", "wwwww..", "wwwwwkk", ".k.k.k."], x, y, i === 1);
+        }
+        for (let i = 0; i < 4; i++) {
+          const x = (i % 2 ? 158 : 4) + Math.sin(t * 0.8 + i * 3) * 9 + 6,
+            y = 130 + i * 12 + Math.sin(t * 2 + i) * 5,
+            o = fr(t + i * 0.1, 7);
+          dot(["#ffd23a", "#ff8ac0", "#ffffff", "#ff8a2a"][i], x - 2 + o, y, 5 - o * 2, 2);
+          dot("#14101f", x, y, 1, 3);
+        }
+      },
+    },
+    // Early morning at a hot-air balloon festival. They rise as you progress.
+    {
+      name: "BALLOON FAIR",
+      seed: 40,
+      acc: "#ffe27a",
+      part: "none",
+      n: 0,
+      th: ["TO GO UP,", "LET SOMETHING GO."],
+      draw(r) {
+        sky(["#3a6ac8", "#7ab0f0", "#ffd8b0", "#ffeccc"], 0, 230);
+        for (let i = 0; i < 9; i++) R("#ffffff", r() * W, 40 + r() * 130, 14 + r() * 22, 2);
+        ridge("#8ab0c8", (x) => 196 + 7 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.17));
+        ridge("#7ac060", (x) => 212 + 3 * Math.sin(x * 0.06 + 1));
+        for (let y = 216; y < H; y += 9) for (let x = 0; x < W; x += 24) R((x / 24 + y) % 2 ? "#a8d860" : "#e0c850", x, y, 24, 9);
+        for (let i = 0; i < 8; i++) {
+          const x = i * 24 + 4;
+          tri(["#e8403c", "#ffffff", "#3c8cff"][i % 3], x, 206, 215, 7);
+        }
+      },
+      live(pf, t) {
+        const bal = (x, y, z, a, b) => {
+          for (let j = -z; j <= z * 1.35; j++) {
+            const w = j <= 0 ? Math.sqrt(z * z - j * j) : z * (1 - Math.pow(j / (z * 1.5), 2));
+            dot(a, x - w, y + j, w * 2, 1);
+            dot(b, x - w * 0.55, y + j, w * 0.36, 1);
+            dot(b, x + w * 0.2, y + j, w * 0.36, 1);
+          }
+          dot("#5a3a1a", x - z * 0.4, y + z * 1.35, 1, z * 0.5);
+          dot("#5a3a1a", x + z * 0.4 - 1, y + z * 1.35, 1, z * 0.5);
+          dot("#8a5a2a", x - z * 0.4, y + z * 1.85, z * 0.8, z * 0.4);
+          if (Math.sin(t * 1.5 + x) > 0.4) dot("#ffb040", x - 1, y + z * 1.4, 2, 2);
+        };
+        const up = pf * 26;
+        bal(66 + Math.sin(t * 0.3) * 6, 176 - up * 0.3, 5, "#c45cff", "#ffffff");
+        bal(118 + Math.sin(t * 0.25 + 2) * 5, 172 - up * 0.2, 6, "#3ad35a", "#ffd23a");
+        bal(17 + Math.sin(t * 0.4) * 4, 92 - up + Math.sin(t * 0.8) * 3, 13, "#e8403c", "#ffd23a");
+        bal(164 + Math.sin(t * 0.35 + 1) * 4, 110 - up + Math.sin(t * 0.7 + 1) * 3, 11, "#3c8cff", "#ffffff");
+        bal(8, 152 - up * 0.6 + Math.sin(t * 0.6 + 3) * 3, 6, "#ff8a2a", "#ffffff");
+        for (let x = 0; x < W; x += 6) dot(["#e8403c", "#ffd23a", "#3c8cff", "#ffffff"][(x / 6) % 4], x, 192 + Math.sin(x * 0.1) * 2 + Math.sin(t * 4 + x) * 0.6, 4, 3);
       },
     },
     // Night skyline with lit windows and falling rain.
@@ -545,6 +634,12 @@
               if (r() < 0.35) R(r() < 0.7 ? "#ffd860" : "#60e0ff", wx, wy, 2, 3);
           x += w + 2;
         }
+        // Rooftop water tower and a lit billboard frame.
+        R("#0b0b18", 150, 150, 30, 60);
+        R("#2a2448", 154, 126, 14, 14);
+        tri("#2a2448", 161, 120, 126, 8);
+        R("#2a2448", 155, 140, 2, 10);
+        R("#2a2448", 165, 140, 2, 10);
       },
       live(pf, t) {
         // Windows switching on and off, a neon sign and evening traffic.
@@ -566,6 +661,23 @@
           dot("#8a7a4a", a + 2, 313, 5, 1);
           dot("#ff3a3a", b, 317, 2, 1);
         }
+        // Helicopter with a searchlight, forked lightning and a cat on a roof.
+        const hx = 150 - ((t * 11) % 330) * 0.6 + 40,
+          hy = 70 + Math.sin(t * 0.8) * 6;
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = "#fff8c0";
+        poly([[hx + 4, hy + 6], [hx - 12 + Math.sin(t) * 10, hy + 90], [hx + 12 + Math.sin(t) * 10, hy + 90]]);
+        ctx.globalAlpha = 1;
+        spr(["..kkkkk....", ".kcckkkkkkk", ".kckkkkk..k", "..kkkkk...."], hx, hy);
+        dot("#9aa0b4", hx + (fr(t, 14) ? 0 : 2), hy - 1, fr(t, 14) ? 9 : 5, 1);
+        dot(fr(t, 2) ? "#ff3a3a" : "#5a1a1a", hx + 10, hy, 1, 1);
+        const lz = t % 9;
+        if (lz < 0.25)
+          for (let i = 0, x = 22; i < 15; i++) {
+            x += [-2, 3, -1, 2, -3][i % 5];
+            dot(lz < 0.12 ? "#ffffff" : "#a8a0ff", x, 32 + i * 5, 2, 5);
+          }
+        spr(["k..k...", "kkkk...", "ykyk..k", ".kkkkkk", ".kkkkk.", ".k.k.k."], 157, 144, fr(t, 0.2));
       },
     },
     // Desert pyramids and drifting sand.
@@ -590,6 +702,11 @@
         ridge("#e8b060", (x) => 238 + 6 * Math.sin(x * 0.04));
         ridge("#d09040", (x) => 262 + 10 * Math.sin(x * 0.035 + 2));
         ridge("#a86a30", (x) => 292 + 8 * Math.sin(x * 0.05 + 1));
+        // Palms round a small oasis at the edge of the desert.
+        for (const [px, py] of [[172, 168], [178, 182], [4, 186]]) {
+          for (let y = py; y < 246; y++) R("#7a4a28", px + Math.sin(y * 0.06) * 2, y, 2, 1);
+          for (const dx of [-9, -6, 6, 9]) for (let k = 0; k < 9; k++) R("#2a7a3a", px + (dx * k) / 9, py - 2 + (k * k) / (Math.abs(dx) + 4), 2, 2);
+        }
       },
       live(pf, t) {
         // Shimmering sun and a camel train crossing the far dune.
@@ -610,6 +727,82 @@
           dot(k, x + 7 - st, y + 5, 1, 5);
           if (i % 2) dot("#c83a3a", x + 3, y - 3, 3, 3);
         }
+        // Circling vultures and a wandering dust devil.
+        for (let i = 0; i < 3; i++) {
+          const a = t * 0.5 + i * 2.1,
+            x = 158 + Math.cos(a) * 14,
+            y = 62 + i * 12 + Math.sin(a) * 6;
+          dot("#5a3018", x - 4, y - (fr(t + i * 0.3, 2) ? 1 : 0), 4, 1);
+          dot("#5a3018", x, y, 2, 2);
+          dot("#5a3018", x + 2, y - (fr(t + i * 0.3, 2) ? 1 : 0), 4, 1);
+        }
+        const dx = 14 + Math.sin(t * 0.3) * 9;
+        ctx.globalAlpha = 0.55;
+        for (let i = 0; i < 26; i++) dot("#fff0c0", dx + Math.sin(t * 9 + i * 0.7) * (1 + i * 0.28), 184 - i * 2, 2 + i * 0.25, 1);
+        ctx.globalAlpha = 1;
+      },
+    },
+    // A waterfall deep in the rainforest.
+    {
+      name: "JUNGLE FALLS",
+      seed: 41,
+      acc: "#7af0a0",
+      part: "none",
+      n: 0,
+      th: ["WATER ALWAYS FINDS", "A WAY THROUGH."],
+      draw(r) {
+        sky(["#d8f0b0", "#7ac890", "#2a7a5a", "#0e3a30"], 0, H);
+        for (let i = 0; i < 12; i++) {
+          const x = r() * W;
+          R("#3a8a64", x, 30, 3 + r() * 4, 190);
+          circ("#4aa070", x + 2, 40 + r() * 40, 10 + r() * 8);
+        }
+        // Cliffs either side of the falls.
+        for (const [x0, x1] of [[0, 9], [32, 46]]) for (let y = 74; y < 200; y++) R((y >> 3) % 2 ? "#4a5a48" : "#5a6a54", x0, y, x1 - x0 + Math.sin(y * 0.3) * 1.5, 1);
+        R("#6ad860", 0, 71, 10, 4);
+        R("#6ad860", 32, 71, 15, 4);
+        R("#4ab0c8", 0, 194, W, 126);
+        for (let i = 0; i < 40; i++) R("#7ad8e0", r() * W, 198 + r() * 120, 8 + r() * 12, 1);
+        // Big leaves framing the right-hand side, and hanging vines.
+        for (const [x, y, n, d] of [[180, 60, 26, -1], [180, 96, 24, -1], [180, 136, 20, -1], [180, 300, 14, -1], [0, 300, 14, 1]])
+          for (let k = 0; k < n; k++) {
+            const w = Math.sin((k / n) * Math.PI) * 7;
+            R("#1a6a3a", x + d * k, y + (k * k) / 40 - w / 2, 1, w);
+            R("#3aa050", x + d * k, y + (k * k) / 40, 1, 1);
+          }
+        for (const [x, n] of [[150, 40], [158, 62], [174, 50], [4, 34]])
+          for (let y = 30; y < 30 + n; y++) {
+            R("#1a6a3a", x + Math.sin(y * 0.2) * 2, y, 1, 1);
+            if (y % 7 === 0) R("#5ac860", x - 1 + Math.sin(y * 0.2) * 2, y, 3, 2);
+          }
+      },
+      live(pf, t) {
+        // The falls, spray and ripples.
+        dot("#a8ecf4", 9, 74, 23, 122);
+        for (let i = 0; i < 40; i++) {
+          const x = 9 + ((i * 7) % 23),
+            y = 74 + ((t * 95 + i * 41) % 116);
+          dot(i % 3 ? "#ffffff" : "#5ac0d8", x, y, 1 + (i % 2), 5);
+        }
+        for (let i = 0; i < 16; i++) {
+          const f = (t * 0.8 + i / 16) % 1;
+          ctx.globalAlpha = 0.8 * (1 - f);
+          cc("#f0ffff", 6 + ((i * 11) % 30) + (i % 2 ? f * 6 : -f * 6), 196 - f * 12, 1 + f * 3);
+        }
+        ctx.globalAlpha = 1;
+        // Parrots crossing the clearing and a frog on a lily pad.
+        for (let i = 0; i < 3; i++) {
+          const x = W + 20 - ((t * (15 + i * 4) + i * 90) % 260),
+            y = 74 + i * 34 + Math.sin(t * 2 + i) * 5,
+            c = ["r", "b", "y"][i];
+          spr((fr(t + i * 0.1, 6) ? ["....y...", "...xx...", "kxxxxx..", ".xxxxxgg"] : ["........", "kxxxxx..", ".xxxxxgg", "...yx..."]).map((q) => q.replace(/x/g, c)), x, y);
+        }
+        for (const x of [70, 104, 146]) dot("#2a9a50", x, 194 + Math.sin(t + x), 14, 2);
+        const hop = Math.max(0, Math.sin(t * 1.1) - 0.8) * 45;
+        spr([".w..w.", "gkggkg", "gggggg", "gyyyyg", "g.gg.g"], 108, 189 - hop + Math.sin(t + 104));
+        spr([".ppp.", "pypyp", ".ppp."], 74, 191 + Math.sin(t + 70));
+        for (let i = 0; i < 6; i++)
+          if (Math.sin(t * 2 + i * 1.7) > 0.2) dot("#f0ff90", (i % 2 ? 160 : 6) + Math.sin(t * 0.6 + i * 2) * 8, 150 + i * 24, 1, 1);
       },
     },
     // Icicles, crystals and falling snow.
@@ -634,6 +827,16 @@
           tri("#3a9ad0", x, H - h, H, hw);
           tri("#c8f4ff", x - 1, H - h, H - h * 0.3, hw * 0.3);
         }
+        // An ice shelf between the ramp and the bin, and shapes in the ice.
+        for (let x = 0; x < W; x++) {
+          const y = 195 + Math.round(Math.sin(x * 0.12) + Math.sin(x * 0.31));
+          R("#e8fbff", x, y, 1, 2);
+          R("#8adcf0", x, y + 2, 1, 8);
+        }
+        for (const [x, y] of [[8, 126], [160, 138]]) {
+          R("#2a86b4", x, y, 14, 12);
+          R("#5ab8d8", x + 2, y + 2, 3, 3);
+        }
       },
       live(pf, t) {
         // Glints travelling over the ice.
@@ -645,6 +848,19 @@
             r = v > 0.9 ? 2 : 1;
           dot("#ffffff", x - r, y, r * 2 + 1, 1);
           dot("#ffffff", x, y - r, 1, r * 2 + 1);
+        }
+        // Penguins waddling and sliding along the shelf, and melting drips.
+        for (let i = 0; i < 4; i++) {
+          const d = i % 2 ? 1 : -1,
+            q = (t * (6 + i * 2) + i * 58) % 210,
+            x = d > 0 ? q - 14 : W + 14 - q,
+            slide = i === 3;
+          if (slide) spr(["..kkkkkk.", "okwwwwkkk", "..wwwww.o"], x, 192, d > 0);
+          else spr([".kkk.", "okwk.", ".kkk.", "kwwwk", "kwwwk", ".www.", fr(t + i, 5) ? "oo.o." : ".o.oo"], x, 188 + (fr(t + i, 5) ? 0 : 1), d > 0);
+        }
+        for (let i = 0; i < 5; i++) {
+          const f = (t * 0.5 + i * 0.37) % 1;
+          dot("#d8f8ff", [6, 24, 150, 163, 174][i], 60 + f * f * 110, 1, 2 + f * 2);
         }
       },
     },
@@ -684,6 +900,87 @@
             sd = i % 2 ? 1 : -1;
           dot(i % 3 ? "#ff7a1a" : "#ffe070", 90 + sd * (8 + f * 88 + Math.sin(f * 20 + i) * 3), y, 2, 3);
         }
+        // Lava bombs, a leaning smoke plume and a gliding pterosaur.
+        for (let i = 0; i < 9; i++) {
+          const f = (t * 0.08 + i / 9) % 1;
+          ctx.globalAlpha = 0.3 * (1 - f);
+          cc("#2a1010", 90 + f * 74 + Math.sin(f * 9 + i) * 3, 108 - f * 66, 5 + f * 11);
+        }
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < 5; i++) {
+          const f = (t * 0.45 + i * 0.2) % 1,
+            d = i % 2 ? 1 : -1,
+            x = 90 + d * f * (54 + i * 8),
+            y = 114 - Math.sin(f * 2.6) * (56 + i * 5) + f * f * 60;
+          dot("#ff7a1a", x, y, 3, 3);
+          dot("#ffe070", x, y, 2, 1);
+          dot("#8a2a10", x - d * 3, y - 1, 2, 2);
+        }
+        const x = W + 20 - ((t * 14) % 280),
+          y = 88 + Math.sin(t) * 8;
+        spr(fr(t, 2) ? ["......k......", "kk...kkk...kk", ".kkkkkkkkkkk.", "...kkkkkk....", "......kk....."] : ["......k......", ".....kkk.....", "..kkkkkkkkk..", ".kkk.kkkk.kkk", "kk....kk....k"], x, y);
+      },
+    },
+    // Northern lights over a still lake. They brighten as you progress.
+    {
+      name: "AURORA LAKE",
+      seed: 42,
+      acc: "#7affc8",
+      part: "twinkle",
+      n: 22,
+      th: ["STAY UP LATE.", "LOOK UP OFTEN."],
+      draw(r) {
+        sky(["#020a1e", "#08203a", "#12405a", "#1a5a6a"], 0, 196, [["#0e3a4a", "#06182a", "#020a16"], 196, H]);
+        for (let i = 0; i < 70; i++) R(i % 3 ? "#c8e8ff" : "#ffffff", r() * W, 30 + r() * 120, 1, 1);
+        // Mountains and forest with their reflections in the water.
+        for (let x = 0; x < W; x++) {
+          const h = 18 + 11 * Math.sin(x * 0.045 + 2) + 5 * Math.sin(x * 0.13);
+          R("#16344a", x, 196 - h, 1, h);
+          R("#0c2638", x, 196, 1, h * 0.7);
+        }
+        for (let i = 0; i < 34; i++) {
+          const x = r() * W,
+            h = 9 + r() * 13;
+          tri("#061420", x, 196 - h, 196, 3);
+          triD("#071a28", x, 196, h * 0.7, 3);
+        }
+        // A cabin on the far shore.
+        R("#2a1a14", 128, 186, 14, 10);
+        tri("#1a100c", 135, 179, 186, 9);
+        R("#ffd060", 131, 189, 3, 3);
+        R("#ffd060", 136, 189, 3, 3);
+      },
+      live(pf, t) {
+        const a = 0.2 + pf * 0.25;
+        for (let k = 0; k < 3; k++)
+          for (let x = 0; x < W; x += 2) {
+            const y = 62 + k * 22 + Math.sin(x * 0.035 + t * 0.5 + k * 2) * 14 + Math.sin(x * 0.09 - t * 0.7) * 5,
+              h = 24 + 12 * Math.sin(x * 0.11 + t * 0.9 + k),
+              c = ["#5affb0", "#5ad8ff", "#c47aff"][k];
+            ctx.globalAlpha = a;
+            dot(c, x, y, 2, h * 0.4);
+            ctx.globalAlpha = a * 0.55;
+            dot(c, x, y - h * 0.6, 2, h * 0.6);
+            ctx.globalAlpha = a * 0.3;
+            dot(c, x, 206 + k * 22 + Math.sin(x * 0.035 + t * 0.5 + k * 2) * 7, 2, 12);
+          }
+        ctx.globalAlpha = 1;
+        // Chimney smoke, a canoe with a lantern, and a fish rising.
+        for (let i = 0; i < 4; i++) {
+          const f = (t * 0.25 + i / 4) % 1;
+          ctx.globalAlpha = 0.4 * (1 - f);
+          cc("#a8c0c8", 139 + f * 6, 178 - f * 16, 1 + f * 2);
+        }
+        ctx.globalAlpha = 1;
+        const x = ((t * 4) % 230) - 25,
+          b = Math.sin(t * 1.4);
+        spr(["......kk.......", "......kt....y..", ".....rrrr...n..", "nn...rrr....nnn", ".nnnnnnnnnnnnn.", "..mmmmmmmmmmm.."], x, 191 + b * 0.6);
+        dot("#e0b060", x + (fr(t, 1) ? 3 : 9), 189, 1, 9);
+        const q = (t * 0.4) % 1;
+        ctx.globalAlpha = 1 - q;
+        dot("#c8f4ff", 6 - q * 5, 240 - q * 2, 2 + q * 8, 1);
+        dot("#c8f4ff", 172 - q * 4, 276, 2 + q * 7, 1);
+        ctx.globalAlpha = 1;
       },
     },
     // Underwater light rays, seaweed, fish and bubbles.
@@ -705,6 +1002,13 @@
           for (let y = 0; y < h; y++)
             R(i % 2 ? "#1a6a4a" : "#2a8a5a", x0 + Math.sin(y * 0.15 + i) * 3, 300 - y, 2, 1);
         }
+        // Corals and a half-buried treasure chest on the sea bed.
+        for (const [x, c] of [[3, "#ff6a8a"], [172, "#ff9a5a"], [9, "#c45cff"], [178, "#ff6a8a"]])
+          for (let k = 0; k < 5; k++) {
+            const h = 8 + r() * 26;
+            R(c, x - 5 + k * 3, 302 - h, 2, h);
+            circ(c, x - 4 + k * 3, 302 - h, 1);
+          }
       },
       live(pf, t) {
         // Shoals of fish and a slow pulsing jellyfish.
@@ -727,6 +1031,24 @@
         for (let i = 0; i < 6; i++) dot("#e0a0ff", 8 - i * 0.8 - sq + 4, jy + i, 3 + i * 1.6 + sq * 2, 1);
         for (let i = 0; i < 4; i++)
           for (let k = 0; k < 9; k++) dot("#b070e0", 8 + i * 3 + Math.sin(t * 3 + k * 0.6 + i), jy + 6 + k, 1, 1);
+        ctx.globalAlpha = 1;
+        // A little yellow submarine and a far-off whale.
+        const x = ((t * 12) % 260) - 40,
+          y = 183 + Math.sin(t * 1.2) * 2;
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = "#fff8c0";
+        poly([[x + 21, y + 6], [x + 70, y - 4], [x + 70, y + 18]]);
+        ctx.globalAlpha = 1;
+        spr(["........kk............", "........yk............", "......yyyyyy..........", "...yyyyyyyyyyyyyyy....", "d.yyyyyyyyyyyyyyyyyy..", "dyyyckyyyckyyyckyyyyy.", "dyyycckyycckyycckyyyyw", "d.ooooooooooooooooooo.", "...ooooooooooooooo...."], x, y);
+        for (let i = 0; i < 4; i++) {
+          const f = (t * 0.9 + i * 0.25) % 1;
+          dot("#c8f4ff", x - 2 - f * 10, y + 4 - f * 9, 2, 2);
+        }
+        const wx = W + 40 - ((t * 5) % 290);
+        ctx.globalAlpha = 0.5;
+        for (let i = 0; i < 46; i++) dot("#04182c", wx + i, 128 - Math.sin((i / 46) * Math.PI) * 9, 1, Math.sin((i / 46) * Math.PI) * 15 + 2);
+        dot("#04182c", wx + 44, 122 + Math.sin(t * 2) * 3, 9, 3);
+        dot("#04182c", wx + 50, 118 + Math.sin(t * 2) * 3, 3, 10);
         ctx.globalAlpha = 1;
       },
     },
@@ -771,6 +1093,18 @@
         dot("#ff5a4a", x + 7, y - 3, 4, 3);
         dot("#9a9ab4", x + 2, y + 3, 10, 1);
         dot("#ffd040", x + 12, y + 1, 2 + ((t * 20) | 0) % 4, 2);
+        // An astronaut on a tether and a tumbling asteroid belt.
+        const ax = 18 + Math.sin(t * 0.5) * 7,
+          ay = 92 + Math.cos(t * 0.4) * 12;
+        for (let i = 0; i < 22; i++) dot("#9aa0b4", ax * (i / 22), 58 + (ay - 54) * (i / 22) + Math.sin(i * 0.5 + t) * 2, 1, 1);
+        spr(["..wwww..", ".wccccw.", ".wccccw.", "..wwww..", "wwwwwwww", "w.wrbw.w", "..wwww..", "..w..w..", ".ww..ww."], ax, ay, fr(t, 0.15));
+        for (let i = 0; i < 12; i++) {
+          const x = ((t * (5 + (i % 4) * 2) + i * 37) % 200) - 10,
+            y = 180 + ((i * 7) % 13),
+            z = 2 + (i % 3);
+          dot("#6a5a5a", x, y, z + 1, z);
+          dot("#a89090", x, y, z - 1, 1);
+        }
       },
     },
     // Orange trees and falling leaves.
@@ -792,6 +1126,23 @@
         }
         ridge("#7a4a20", (x) => 285 + 5 * Math.sin(x * 0.09));
         for (let i = 0; i < 30; i++) R(["#d8501a", "#ffb040"][i % 2], r() * W, 288 + r() * 30, 2, 1);
+        // Leafy boughs in both corners and a fallen log across the gap.
+        for (const sd of [0, 1])
+          for (let i = 0; i < 40; i++) {
+            const k = i * 0.95,
+              x = sd ? W - k : k,
+              y = 52 + Math.sin(k * 0.12) * 5 + sd * 8;
+            if (i % 2 === 0) R("#5a3018", x - 1, y, 2, 3 - i / 20);
+            if (i < 36) circ(["#d8501a", "#f08a20", "#b8301a", "#ffb040"][(r() * 4) | 0], x, y - 3 + (r() - 0.5) * 12, 2 + r() * 2);
+          }
+        R("#6a3a1c", 0, 194, W, 6);
+        R("#8a5530", 0, 194, W, 1);
+        for (let i = 0; i < 9; i++) R("#4a2812", r() * W, 196 + r() * 3, 8, 1);
+        for (const x of [20, 128, 150]) {
+          R("#f0e0c0", x + 2, 191, 2, 3);
+          R("#c83a2a", x, 189, 6, 2);
+          R("#ffffff", x + 1, 189, 1, 1);
+        }
       },
       live(pf, t) {
         // Low sunbeams, and geese heading south.
@@ -812,6 +1163,82 @@
           dot("#5a3018", gx, gy, 4, 1);
           dot("#5a3018", gx + 1, gy + up, 2, 1);
         }
+        // A squirrel dashing along the log, and an owl keeping watch.
+        const q = t % 12,
+          d = q < 6,
+          sx = d ? -16 + q * 36 : 200 - (q - 6) * 36;
+        spr(fr(t, 9) ? [".oo.......", "oooo...oo.", "oo.o..oooo", ".oooooook.", "..ooooot..", ".o....o..."] : ["..oo......", ".oooo..oo.", ".oo.o.oooo", "..ooooook.", "..ooooot..", "...o.o...."], sx, 188, !d);
+        spr(t % 4 < 0.2 ? ["n...n", "nnnnn", "nknkn", "nnonn", "ntttn", "ntttn", ".y.y."] : ["n...n", "nnnnn", "ynnny", "nnonn", "ntttn", "ntttn", ".y.y."], 164, 47);
+      },
+    },
+    // A glowing arcade on a Saturday night.
+    {
+      name: "NEON ARCADE",
+      seed: 43,
+      acc: "#ff6ad8",
+      part: "none",
+      n: 0,
+      th: ["ONE MORE COIN,", "ONE MORE TRY."],
+      draw(r) {
+        sky(["#12082a", "#24104a", "#1a0a34"], 0, 196);
+        for (let y = 34; y < 196; y += 8) for (let x = (y >> 3) % 2 ? 0 : 8; x < W; x += 16) R("#2c1656", x, y, 15, 7);
+        // Star-patterned carpet.
+        R("#1c0c3c", 0, 196, W, 124);
+        for (let i = 0; i < 90; i++) R(["#ff6ad8", "#5ae0ff", "#ffd23a", "#7a4ae0"][i % 4], r() * W, 200 + r() * 118, 2 + (i % 2), 2);
+        // Game cabinets down both walls.
+        for (const [x, y, c] of [[-6, 98, "#c83a5a"], [-10, 142, "#2c6ad8"], [152, 98, "#2a9a5a"], [160, 142, "#d8902a"]]) {
+          R(c, x, y, 34, 42);
+          R(shade(c, -0.4), x, y + 34, 34, 8);
+          R(shade(c, 0.4), x, y, 34, 2);
+          R("#0a0a14", x + 8, y + 11, 18, 14);
+          R("#d8d8e8", x + 6, y + 27, 22, 3);
+          R("#e8403c", x + 10, y + 25, 2, 3);
+          R("#ffd23a", x + 20, y + 27, 2, 2);
+        }
+      },
+      live(pf, t) {
+        // Tiny games playing themselves on each screen.
+        const scr = (x, y, i) => {
+          dot("#04101a", x, y, 18, 14);
+          if (i === 0) {
+            for (let k = 0; k < 8; k++) dot(COLS[k % 7], x + 1 + (k % 4) * 4, y + 1 + (k >> 2) * 2, 3, 1);
+            const bx = Math.abs(((t * 14) % 28) - 14);
+            dot("#ffffff", x + 1 + bx, y + 6 + Math.abs(((t * 9) % 10) - 5), 1, 1);
+            dot("#ffffff", x + Math.min(13, bx), y + 12, 5, 1);
+          } else if (i === 1) {
+            for (let k = 0; k < 4; k++) dot("#5ae07a", x + 1 + ((t * 6 + k * 5) % 16), y + 2 + k * 2, 2, 1);
+            dot("#ffd23a", x + 8 + Math.sin(t * 2) * 6, y + 11, 3, 2);
+            dot("#ffffff", x + 9 + Math.sin(t * 2) * 6, y + 10 - ((t * 14) % 9), 1, 2);
+          } else if (i === 2) {
+            for (let k = 0; k < 6; k++) {
+              const f = (t * 0.8 + k / 6) % 1;
+              dot(k % 2 ? "#ffffff" : "#e8403c", x + 9 - f * 8, y + 5 + f * 8, 1 + f, 1);
+              dot(k % 2 ? "#ffffff" : "#e8403c", x + 9 + f * 7, y + 5 + f * 8, 1 + f, 1);
+            }
+            dot("#e8403c", x + 7 + Math.sin(t * 1.3) * 3, y + 10, 4, 2);
+          } else {
+            for (let k = 0; k < 9; k++) dot("#5ae0ff", x + k * 2, y + 7 + Math.sin(t * 3 + k * 0.8) * 4, 2, 6);
+            dot("#ffd23a", x + 4, y + 4 + Math.sin(t * 3 + 1.6) * 4, 3, 2);
+          }
+        };
+        scr(2, 109, 0);
+        scr(-2, 153, 1);
+        scr(160, 109, 2);
+        scr(168, 153, 3);
+        // Neon signs: an arrow, a star and a buzzing strip light.
+        const n = ((t * 5) | 0) % 5;
+        for (let k = 0; k < 5; k++) spr(["y....", ".y...", "..y..", ".y...", "y...."].map((q) => (k === n ? q : q.replace(/y/g, "n"))), 3 + k * 6, 62);
+        const on = Math.sin(t * 2.2) > -0.6;
+        spr(["....x....", "....x....", "...x.x...", "xxxx.xxxx", ".x.....x.", "..x...x..", ".x..x..x.", ".xxx.xxx."].map((q) => q.replace(/x/g, on ? "c" : "d")), 160, 58);
+        ctx.globalAlpha = on ? 0.16 : 0.04;
+        cc("#7ae8ff", 164, 62, 13);
+        ctx.globalAlpha = 1;
+        for (let x = 0; x < W; x += 4) dot(Math.sin(x * 0.08 - t * 3) > 0 ? "#ff6ad8" : "#5ae0ff", x, 193, 3, 2);
+        // A little robot sweeping the floor.
+        const rx = ((t * 8) % 220) - 20;
+        spr(["...r....", "..ssss..", ".scsscs.", ".ssssss.", "dssssssd", ".dddddd.", fr(t, 6) ? ".k.kk.k." : "k.kk.k.k"], rx, 186);
+        dot("#5a5a6e", rx + 9, 187, 1, 6);
+        dot("#ffd23a", rx + 8, 192, 4, 1);
       },
     },
     // Pastel sky, lollipops and confetti.
@@ -840,6 +1267,15 @@
         }
         ridge("#ff9ad0", (x) => 298 + 5 * Math.sin(x * 0.1));
         for (let x = 0; x < W; x += 8) R("#ffffff", x, 302, 4, 18);
+        // A rainbow behind the ramp and the track for the sweet train.
+        ["#ff5a5a", "#ffa040", "#ffe060", "#5ad87a", "#5aa0ff", "#b07aff"].forEach((c, i) => {
+          for (let a = 0; a < 360; a++) {
+            const q = Math.PI + (a / 360) * Math.PI;
+            R(c, 90 + Math.cos(q) * (88 - i * 3), 150 + Math.sin(q) * (100 - i * 3), 3, 3);
+          }
+        });
+        R("#ffffff", 0, 195, W, 2);
+        for (let x = 0; x < W; x += 6) R("#ff5a8a", x, 195, 3, 2);
       },
       live(pf, t) {
         // Lollipop swirls turning, and little hearts floating up.
@@ -857,6 +1293,21 @@
             y = 300 - ((t * 14 + i * 47) % 280);
           heart(x, y, i % 3 ? "#ff5a8a" : "#ffffff");
         }
+        // The sweet train: an engine pulling cupcake wagons.
+        const x = ((t * 18) % 300) - 90,
+          w = fr(t, 6);
+        spr(["......ww..rr", "bbbb...w..rr", "bccb......rr", "bccbbbbbbbbb", "bbbbbbbbbbby", "bbbbbbbbbbbb", w ? ".kk..kk..kk." : ".kw..kw..kw."], x + 60, 188);
+        for (let i = 0; i < 3; i++) {
+          const c = i * 19 + 3;
+          spr([".....r.....", "...ppppp...", "..pwppppp..", ".ppppwpppp.", "ttttttttttt", "nttnttnttnt", w ? "..kk...kk.." : "..kw...kw.."], x + c, 188);
+          dot("#8a4a6a", x + c + 11, 193, 8, 1);
+        }
+        for (let i = 0; i < 4; i++) {
+          const f = (t * 0.7 + i / 4) % 1;
+          ctx.globalAlpha = 0.8 * (1 - f);
+          cc("#ffffff", x + 71 - f * 26, 186 - f * 9, 1 + f * 3);
+        }
+        ctx.globalAlpha = 1;
       },
     },
     // Castle silhouette, full moon and bats.
@@ -897,6 +1348,15 @@
           R("#3a2a4a", x, 262, 6, 9);
           R("#3a2a4a", x + 1, 260, 4, 2);
         }
+        // A bare twisted tree and a crooked fence.
+        for (let y = 100; y < 224; y++) R("#08040e", 8 + Math.sin(y * 0.06) * 3, y, 4, 1);
+        for (const [y, dx, n] of [[104, 1.3, 20], [122, 1.2, 14], [112, -1.2, 9]])
+          for (let k = 0; k < n; k++) R("#08040e", 9 + dx * k, y - k * 0.9, 2, 2);
+        R("#08040e", 0, 192, W, 1);
+        for (let x = 1; x < W; x += 7) {
+          R("#08040e", x, 185 + ((x * 5) % 4), 2, 14);
+          R("#08040e", x - 1, 188 + ((x * 5) % 4), 4, 1);
+        }
       },
       live(pf, t) {
         // Candlelit windows, a ghost at large and drifting mist.
@@ -923,6 +1383,88 @@
         ctx.globalAlpha = 0.12;
         for (let i = 0; i < 6; i++) dot("#c8b8ff", ((t * (4 + i) + i * 70) % 260) - 70, 252 + i * 10, 70, 4);
         ctx.globalAlpha = 1;
+        // A spider on its thread, a prowling black cat and watching eyes.
+        const sy = 62 + Math.sin(t * 0.7) * 24;
+        dot("#8a7aa8", 166, 30, 1, sy - 30);
+        spr(fr(t, 4) ? ["k.kkk.k", ".kkkkk.", "k.rkr.k", ".kkkkk.", "k.....k"] : [".kkkkk.", "k.kkk.k", ".krkrk.", "k.kkk.k", ".k...k."], 163, sy);
+        const cx = ((t * 9) % 230) - 25;
+        spr(fr(t, 5) ? ["k.........k.k", "k.........kkk", ".k........yky", ".kkkkkkkkkkkk", "..kkkkkkkk...", "..k.k..k.k..."] : [".k........k.k", "k.........kkk", "k.........yky", ".kkkkkkkkkkkk", "..kkkkkkkk...", "...kk...kk..."], cx, 180);
+        for (let i = 0; i < 4; i++)
+          if ((t + i * 1.7) % 5 > 1.4) {
+            const x = [3, 172, 2, 170][i],
+              y = [236, 226, 286, 280][i];
+            dot("#ffd23a", x, y, 2, 1);
+            dot("#ffd23a", x + 4, y, 2, 1);
+          }
+      },
+    },
+    // Inside a great clock. The hands reach twelve as the wave completes.
+    {
+      name: "CLOCK TOWER",
+      seed: 44,
+      acc: "#ffc870",
+      part: "none",
+      n: 0,
+      th: ["TIME IS MADE OF", "SMALL TURNS."],
+      draw(r) {
+        sky(["#2a1a14", "#4a2e20", "#3a2218"], 0, H);
+        for (let y = 30; y < H; y += 10) for (let x = (y / 10) % 2 ? 0 : 12; x < W; x += 24) R("#50342a", x, y, 23, 9);
+        for (let i = 0; i < 30; i++) R("#5a3c30", ((r() * 8) | 0) * 24, 30 + ((r() * 29) | 0) * 10, 11, 9);
+        R("#6a4428", 0, 194, W, 6);
+        R("#8a5c38", 0, 194, W, 1);
+        for (const x of [0, 176]) R("#6a4428", x, 30, 4, H);
+        // Pipes and rivets.
+        R("#a8683a", 10, 200, 3, 120);
+        R("#a8683a", 168, 200, 3, 120);
+        for (let y = 206; y < H; y += 14) {
+          R("#d89858", 8, y, 7, 2);
+          R("#d89858", 166, y, 7, 2);
+        }
+      },
+      live(pf, t) {
+        const gear = (x, y, z, n, a, c, c2) => {
+          for (let i = 0; i < n; i++) {
+            const q = a + (i / n) * Math.PI * 2;
+            dot(c, x + Math.cos(q) * (z + 1) - 1.5, y + Math.sin(q) * (z + 1) - 1.5, 4, 4);
+          }
+          cc(c, x, y, z);
+          cc(c2, x, y, z * 0.72);
+          for (let i = 0; i < 4; i++)
+            for (let d = 0; d < z * 0.8; d++) dot(c, x + Math.cos(a + (i * Math.PI) / 2) * d, y + Math.sin(a + (i * Math.PI) / 2) * d, 2, 2);
+          cc("#ffe8a8", x, y, 2);
+        };
+        gear(16, 128, 14, 12, t * 0.5, "#b87838", "#4a2e20");
+        gear(3, 158, 11, 10, -t * 0.64, "#8a8a9a", "#3a2a28");
+        gear(168, 134, 13, 12, -t * 0.5, "#c89048", "#4a2e20");
+        gear(178, 162, 10, 9, t * 0.7, "#9a6a48", "#3a2218");
+        gear(30, 100, 7, 8, -t, "#d8b068", "#4a2e20");
+        gear(148, 102, 6, 8, t * 1.1, "#8a8a9a", "#3a2a28");
+        // The clock face, seen from inside, counting down to twelve.
+        cc("#b87838", 163, 66, 17);
+        cc("#fff4d0", 163, 66, 14);
+        for (let i = 0; i < 12; i++) {
+          const q = (i / 12) * Math.PI * 2;
+          dot("#4a2e20", 162.5 + Math.sin(q) * 12, 65.5 - Math.cos(q) * 12, i % 3 ? 1 : 2, i % 3 ? 1 : 2);
+        }
+        const mh = (pf - 1) * Math.PI * 2,
+          hh = (pf - 1) * (Math.PI / 6);
+        for (let d = 0; d < 11; d++) dot("#14101f", 163 + Math.sin(mh) * d, 66 - Math.cos(mh) * d, 1, 1);
+        for (let d = 0; d < 7; d++) dot("#c8302a", 163 + Math.sin(hh) * d, 66 - Math.cos(hh) * d, 2, 1);
+        // Pendulum, steam from the pipes and a mouse on the beam.
+        const a = Math.sin(t * 2.4) * 0.3;
+        for (let d = 0; d < 44; d++) dot("#d8b068", 16 + Math.sin(a) * d, 32 + Math.cos(a) * d, 1, 1);
+        cc("#ffd870", 16 + Math.sin(a) * 46, 32 + Math.cos(a) * 46, 5);
+        cc("#fff4c0", 15 + Math.sin(a) * 46, 31 + Math.cos(a) * 46, 2);
+        for (let i = 0; i < 8; i++) {
+          const f = (t * 0.6 + i / 8) % 1;
+          ctx.globalAlpha = 0.4 * (1 - f);
+          cc("#ffffff", (i % 2 ? 169 : 11) + (i % 2 ? 1 : -1) * f * 5, 206 - f * 24, 1 + f * 4);
+        }
+        ctx.globalAlpha = 1;
+        const q = t % 10,
+          d = q < 5,
+          mx = d ? -12 + q * 41 : 194 - (q - 5) * 41;
+        spr(fr(t, 10) ? ["......ss.", "..sssssks", "s.ssssssp", ".s.s..s.."] : [".......ss", "s.sssssks", ".sssssssp", "...s.s..."], mx, 190, !d);
       },
     },
     // STORY SCENE 1 - volcanic dawn. The sun rises as the wave progresses.
@@ -939,7 +1481,7 @@
         for (let i = 0; i < 6; i++) circ("#3a2a3a", 30 + i * 3, 160 - i * 9, 3 + i);
         for (let y = 216; y < H; y += 5) R("#3a1a3a", r() * W, y, 8 + r() * 20, 1);
       },
-      live(pf) {
+      live(pf, t) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, 0, W, 210);
@@ -957,6 +1499,26 @@
           ctx.fillRect(100 - w, 214 + i * 5, w * 2, 1);
         }
         ctx.globalAlpha = 1;
+        // Smoke from the old cone, birds waking as the sun climbs, and a
+        // small fish trying out the shore.
+        for (let i = 0; i < 6; i++) {
+          const f = (t * 0.07 + i / 6) % 1;
+          ctx.globalAlpha = 0.45 * (1 - f);
+          cc("#6a4a5a", 28 + f * 14 + Math.sin(t + i) * 2, 166 - f * 100, 3 + f * 7);
+        }
+        ctx.globalAlpha = 1;
+        dot(fr(t, 3) ? "#ff7a1a" : "#ffb040", 26, 167, 5, 2);
+        for (let i = 0; i < 6; i++) {
+          if (pf < 0.15 + i * 0.12) continue;
+          const x = ((t * 10 + i * 13) % 220) - 20,
+            y = 78 + ((i * 17) % 50) + Math.sin(t + i) * 3,
+            u = fr(t + i * 0.2, 4) ? -1 : 1;
+          dot("#1a0a1a", x - 3, y + u, 3, 1);
+          dot("#1a0a1a", x, y, 1, 1);
+          dot("#1a0a1a", x + 1, y + u, 3, 1);
+        }
+        const h = (t % 5) / 1.2;
+        if (h < 1) spr(["..cc..", "ccccck", ".cccc.", "cc...."], 44 + h * 20, 208 - Math.sin(h * Math.PI) * 20);
       },
     },
     // STORY SCENE 2 - standing stones. The sun sets and stars appear.
@@ -990,7 +1552,7 @@
           R(k, x, 200 - (i % 2) * 6, 9, 30);
         }
       },
-      live(pf) {
+      live(pf, t) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, 0, W, 221);
@@ -1004,6 +1566,25 @@
             y = 34 + rs() * 110;
           if (rs() < pf) ctx.fillRect(x | 0, y | 0, 1, 1);
         }
+        // Druids round a fire that glows brighter as night falls.
+        const fx = 90,
+          fl = fr(t, 8);
+        ctx.globalAlpha = 0.1 + pf * 0.14;
+        cc("#ff9a40", fx, 194, 26 + fl);
+        ctx.globalAlpha = 1;
+        spr(fl ? ["...y...", "..yo...", ".yoyo..", ".oyyoo.", "ooyyroo", "nmnmnmn"] : ["....y..", "...oy..", "..oyoy.", ".ooyyo.", "oryyyoo", "nmnmnmn"], fx - 3, 188);
+        for (let i = 0; i < 4; i++) {
+          const x = [52, 68, 108, 124][i],
+            b = fr(t + i * 0.4, 1);
+          spr(["..ss.", ".sssd", ".stts", ".sssd", "ssssd", "ssssd", "ssssd", "ssssd"], x, 187 - b, i > 1);
+        }
+        for (let i = 0; i < 6; i++) {
+          const f = (t * 0.5 + i / 6) % 1;
+          dot("#ffb040", fx + Math.sin(t * 2 + i * 2) * 7, 188 - f * 30, 1, 1);
+        }
+        for (let i = 0; i < 7; i++)
+          if (i / 7 < pf && Math.sin(t * 3 + i * 2) > 0)
+            dot("#d8ff80", (i % 2 ? 164 : 6) + Math.sin(t * 0.7 + i) * 6, 205 + i * 14 + Math.cos(t + i) * 5, 1, 1);
       },
     },
     // STORY SCENE 3 - a sweeping beam. The storm calms as you progress.
@@ -1047,6 +1628,22 @@
           ctx.fillStyle = "#fff";
           ctx.fillRect(17, 60, 14, 6);
         }
+        // Rolling waves, a ship making for harbour and far lightning.
+        const sx = 170 - pf * 90 + Math.sin(t * 0.4) * 4,
+          roll = Math.round(Math.sin(t * 1.6) * 2 * (1.2 - pf));
+        spr(["......k.......", "......kww.....", "......kwwww...", "......kwwwww..", "......k.......", "nnnnnnnnnnnnnn", ".nynnnynnnyn..", "..mmmmmmmmm..."], sx, 188 + roll);
+        for (let k = 0; k < 3; k++)
+          for (let x = 40 - k * 4; x < W; x += 2) {
+            const y = 196 + k * 7 + Math.sin(x * 0.12 + t * (1.6 - pf) + k * 2) * (3 - pf * 2);
+            dot(["#2a4a64", "#1e3a52", "#16304a"][k], x, y, 2, 8);
+            if (Math.sin(x * 0.12 + t * (1.6 - pf) + k * 2) < -0.85) dot("#c8e0f0", x, y, 2, 1);
+          }
+        const z = t % 7;
+        if (z < 0.22 && pf < 0.7)
+          for (let i = 0, x = 158; i < 14; i++) {
+            x += [3, -2, 2, -3, 1][i % 5];
+            dot("#e8f0ff", x, 36 + i * 5, 1 + (i < 8), 5);
+          }
       },
     },
     // STORY SCENE 4 - the computer loads, then shows a tiny Tilefall.
@@ -1083,8 +1680,27 @@
         R("#ff8a2a", 15, 118, 4, 4);
         R("#c8c8e0", 13, 112, 2, 6);
         R("#c8c8e0", 19, 112, 2, 6);
+        // The end of the bed, a shelf of tapes and a cactus.
+        R("#4a321c", 0, 190, W, 8);
+        R("#c83a5a", 0, 192, W, 10);
+        for (let x = 4; x < W; x += 12) R("#ffd23a", x, 195, 4, 3);
+        R("#f0e8f8", 0, 189, 26, 6);
+        R("#6a4a2a", 0, 158, 17, 3);
+        ["#e8403c", "#3ad35a", "#3c8cff", "#ffd23a", "#c45cff"].forEach((c, i) => R(c, 1 + i * 3, 149, 2, 9));
+        R("#a85a30", 167, 170, 9, 6);
+        R("#3aa050", 169, 158, 5, 12);
+        R("#3aa050", 165, 162, 3, 2);
+        R("#3aa050", 175, 160, 3, 2);
       },
       live(pf, t) {
+        // The cat asleep on the bed, a moth round the light of the screen.
+        spr(["...........k.k.", "..ssssssss.sss.", ".sssssssssssss.", "sssdssdssdsksk.", "ssssssssssssps.", ".sssssssssssss."], 112, fr(t, 0.6) ? 186 : 185);
+        dot("#9aa0b4", 108 - fr(t, 0.8), 190 - fr(t, 0.8) * 2, 5, 2);
+        for (let i = 0; i < 2; i++) {
+          const f = (t * 0.35 + i / 2) % 1;
+          spr(["www", "..w", ".w.", "w..", "www"], 128 + f * 10 + i * 3, 181 - f * 7);
+        }
+        dot("#e8d8b0", 158 + Math.sin(t * 3) * 12, 54 + Math.cos(t * 4.3) * 6, 2, 1 + fr(t, 12));
         if (pf < 0.12 || (S.state === "title" && t % 6 < 2)) {
           for (let y = 64; y < 88; y += 2) {
             ctx.fillStyle = TAPE[(Math.random() * TAPE.length) | 0];
@@ -1175,6 +1791,25 @@
             "#ff6060",
             "left",
           );
+        // Searchlights, venting steam and the fuel truck driving off.
+        ctx.globalAlpha = 0.1;
+        ctx.fillStyle = "#c8e0ff";
+        for (const [x, q] of [[6, 1], [174, -1]]) {
+          const a = Math.sin(t * 0.5 + q) * 22 + q * 14;
+          poly([[x, 288], [x + a - 9, 34], [x + a + 9, 34]]);
+        }
+        ctx.globalAlpha = 1;
+        if (!go)
+          for (let i = 0; i < 5; i++) {
+            const f = (t * 0.6 + i / 5) % 1;
+            ctx.globalAlpha = 0.55 * (1 - f);
+            cc("#e8f0ff", x - 3 - f * 16, 160 + f * 16, 1 + f * 4);
+          }
+        ctx.globalAlpha = 1;
+        dot("#3a3a48", 0, 196, W, 2);
+        const tx = 150 - ((t * 9) % 200);
+        spr(["....wwwwwwwwwww", ".rr.wwbwwwbwwww", "rcrrwwwwwwwwwww", "rrrrddddddddddd", ".kk..kk....kk.."], tx, 191);
+        dot(fr(t, 3) ? "#ffb040" : "#7a4a10", tx + 1, 190, 2, 1);
       },
     },
     // STORY SCENE 6 - deep space and one tiny blue pixel.
@@ -1210,11 +1845,22 @@
         ctx.fillRect(x + 6, y + 6, 6, 1);
         ctx.fillRect(x + 6, y + 6, 1, 6);
         ctx.globalAlpha = 1;
+        // The old probe, still listening, and a comet far behind it.
+        const px = 14 + Math.sin(t * 0.2) * 5,
+          py = 104 + Math.cos(t * 0.25) * 8;
+        spr(["....www....", "..wwssww...", ".wwsssddw..", "...wdd.....", "....dd.....", "..yyyyydddd", "..yoyoy....", "....dd.....", "...d..d....", "..d....d..."], px, py);
+        if (fr(t, 1)) dot("#ff5050", px + 5, py - 1, 1, 1);
+        const cx = ((t * 3) % 240) - 30;
+        for (let i = 0; i < 22; i++) {
+          ctx.globalAlpha = 1 - i / 22;
+          dot(i < 2 ? "#ffffff" : "#8ac8ff", cx - i, 184 + i * 0.3, 1, i < 3 ? 2 : 1);
+        }
+        ctx.globalAlpha = 1;
       },
     },
   ];
 
-  // Thoughts for the first 12 scenes (the story scenes define their own).
+  // Thoughts for the 12 original scenes (all the others define their own).
   const THO = [
     ["THE LIGHT YOU SEE", "LEFT LONG AGO."],
     ["ENDINGS CAN BE", "BEAUTIFUL TOO."],
@@ -1231,7 +1877,10 @@
   ];
 
   // Give every scene its thought.
-  TH.forEach((t, i) => {
+  // seed keeps each scene's scattered details the same wherever it sits in
+  // the list; later additions set their own.
+  TH.filter((t) => t.seed == null).forEach((t, i) => {
+    t.seed = i;
     if (!t.th) t.th = THO[i];
   });
 
@@ -1257,6 +1906,25 @@
     ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
   };
 
+  // Tiny pixel sprites for the creatures and vehicles in the scenes. Each
+  // string is one row of pixels, each letter a colour from INK, "." is clear.
+  const INK = {
+    k: "#14101f", w: "#ffffff", s: "#9aa0b4", d: "#5a5a6e", r: "#e8403c", o: "#ff8a2a", y: "#ffd23a",
+    b: "#3c8cff", n: "#7a4a28", t: "#d09a60", p: "#ff8ac0", g: "#3ad35a", e: "#1e6e3a", c: "#7ae8ff",
+    v: "#8a5ad8", m: "#4a2a18",
+  };
+  const spr = (rows, x, y, flip) => {
+    x = Math.round(x);
+    y = Math.round(y);
+    rows.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++)
+        if (row[i] !== ".") dot(INK[row[i]], x + (flip ? row.length - 1 - i : i), y + j, 1, 1);
+    });
+  };
+
+  // Pick one of two animation frames, swapping n times a second.
+  const fr = (t, n) => ((t * n) | 0) % 2;
+
   // A tiny 5x5 heart, used for lives in the top bar.
   const heart = (x, y, c) => {
     dot(c, x, y + 1, 5, 2);
@@ -1279,7 +1947,7 @@
     S.theme = (S.level - 1 + S.bgOff) % TH.length;
     const T = TH[S.theme];
     g.clearRect(0, 0, W, H);
-    T.draw(rng(S.theme * 977 + 13));
+    T.draw(rng(T.seed * 977 + 13));
     // The monitor bezel glows softly in the scene's accent colour.
     document.documentElement.style.setProperty("--glow", rgb(T.acc).join(", "));
     S.parts = Array.from({ length: T.n }, () => ({
@@ -2013,15 +2681,19 @@
   // lives, an empty bin and the next scene.
   function startLevel() {
     const L = S.level;
-    S.stepMs = Math.max(115, 560 - (L - 1) * 30);
-    S.spawnMs = Math.max(750, 2900 - (L - 1) * 160);
+    // Pace: tiles speed up steadily for the first 8 waves, then more gently,
+    // so there is time to enjoy all the scenes. Top speed arrives at wave 22.
+    const quick = Math.min(L - 1, 7),
+      slow = Math.max(0, L - 8);
+    S.stepMs = Math.max(180, 560 - quick * 30 - slow * 12);
+    S.spawnMs = Math.max(1000, 2900 - quick * 160 - slow * 56);
     S.ncol = Math.min(7, 3 + Math.ceil(L / 2));
     S.wtype = WT[(L - 1) % WT.length];
     S.goal = {
       lines: Math.min(12, 2 + L),
       diag: Math.min(4, 1 + Math.floor(L / 6)),
-      score: 1000 + L * 400,
-      catch: 12 + L * 2,
+      score: Math.min(9000, 1000 + L * 400),
+      catch: Math.min(44, 12 + L * 2),
       rows: Math.min(8, 1 + Math.floor(L / 2)),
       big: Math.min(3, 1 + Math.floor(L / 10)),
       survive: Math.min(75, 40 + L * 2),

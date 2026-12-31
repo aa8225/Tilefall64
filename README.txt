@@ -55,6 +55,6 @@ It runs in the web browser: no app store, no account, no ads.
   Waves change: match lines, make diagonals or across lines, lines of 4+,
   reach a score, catch tiles, survive the clock, clear a pre-filled bin,
   and bonus rounds where misses don't cost a life.
-  18 scenes, each with its own thought, some change as you play.
+  23 scenes, each with its own thought, some change as you play.
   Top 10 scores are saved on each device with your initials.
   Keyboard: arrows move, Space/Down drops, Up tosses, P pauses.
