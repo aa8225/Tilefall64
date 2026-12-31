@@ -12,7 +12,7 @@ Tilefall 64 is an 8-bit tile-catching arcade game.
 
 Tiles tumble down the ramp. Catch them on your paddle, drop them into the bin, and line up three of a colour across, down or diagonally to clear them. Flashing rainbow tiles are wild: they complete any line of three or clear a whole column.
 
-• Eighteen pixel-art scenes, from the first sunrise to a tiny dot in deep space
+• Twenty-three animated pixel-art scenes, from the first sunrise to a tiny dot in deep space
 • Changing wave goals, bonus rounds, survival and clear-the-bin waves
 • An original chiptune soundtrack, synthesised live
 • Top-10 high score table saved on your device
