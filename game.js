@@ -70,30 +70,17 @@
       .join(",") +
     ")";
 
-  // Ready-made shades for every tile colour: base, highlight, shadow, edge.
+  // Ready-made shades for every tile colour: base, highlight, glint, lower half,
+  // shadow, edge.
   const PAL = COLS.map((b, i) => ({
     b,
     hi: shade(b, 0.45),
+    gl: shade(b, 0.8),
+    md: shade(b, -0.2),
     lo: shade(b, -0.45),
     dk: shade(b, -0.7),
     g: GLY[i],
   }));
-
-  // FESTIVE SEASON: from 1 December to 6 January the game dresses up for
-  // Christmas (snow-capped tiles, falling snow, fairy lights, a candy-cane
-  // paddle, a festive colour scheme and sleigh bells in the music). It is
-  // decided by the device's own date, so it switches itself on and off with
-  // no update needed. Adding ?festive=1 or ?festive=0 to the web address
-  // forces it on or off for testing.
-  const FESTIVE = (() => {
-    try {
-      const q = new URLSearchParams(location.search).get("festive");
-      if (q === "1" || q === "0") return q === "1";
-    } catch (e) {}
-    const d = new Date(),
-      m = d.getMonth();
-    return m === 11 || (m === 0 && d.getDate() <= 6);
-  })();
 
     // ======================================================================
     // 2. SAVED DATA AND GAME STATE
@@ -161,6 +148,13 @@
     fallers: [], // tiles dropping from the paddle into the bin
     debris: [], // missed tiles falling off screen
     fx: [], // sparkle particles
+    ghosts: [], // cleared tiles flashing and shrinking away
+    beams: [], // light along each completed line
+    slide: [[], [], [], [], []], // how far above its slot each bin tile is drawn
+    slideT: 0, // short pause before the tiles above a cleared line slide down
+    land: null, // the bin tile that has just landed (for a little squash)
+    dip: 0, // paddle recoil time left after a catch
+    shown: 0, // score as displayed, which counts up to the real score
     pops: [], // floating scores and messages
     lane: 2, // paddle lane, 0-4
     px: 75, // paddle's drawn position (glides towards its lane)
@@ -184,40 +178,64 @@
   // ======================================================================
   // 3. DRAWING HELPERS
   // ======================================================================
-  // Draw one tile with bevelled edges. back = true shows its darker underside
-  // while it tumbles. Colour 7 is the wild tile, which cycles through colours
-  // and flashes a white border.
+  // Draw one tile: a glossy, bevelled block with clipped corners and its
+  // symbol engraved in the middle. back = true shows its darker underside
+  // while it tumbles. Colour 7 is the wild tile: moving rainbow stripes and a
+  // flashing white border.
   function tile(x, y, w, h, ci, back) {
     x = Math.round(x);
     y = Math.round(y);
     w = Math.round(w);
     h = Math.max(1, Math.round(h));
     const fl = ci === 7,
-      p = PAL[fl ? ((now / 90) | 0) % 7 : ci];
-    ctx.fillStyle = back ? p.lo : p.b;
-    ctx.fillRect(x, y, w, h);
+      p = PAL[fl ? ((now / 90) | 0) % 7 : ci],
+      cut = w >= 12 && h >= 5 ? 1 : 0; // clip the corners of larger tiles
+    const row = (c, yy, hh, inset) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(x + inset, y + yy, w - inset * 2, hh);
+    };
+    row(back ? p.lo : p.b, 0, h, cut);
+    if (cut) row(back ? p.lo : p.b, 1, h - 2, 0);
+    if (fl && !back) {
+      const off = (now / 60) | 0;
+      for (let i = 0; i < w - cut * 2; i++) {
+        ctx.fillStyle = PAL[(((i + off) / 4) | 0) % 6].b;
+        ctx.fillRect(x + cut + i, y, 1, h);
+      }
+    }
     if (h >= 3) {
-      ctx.fillStyle = back ? p.b : p.hi;
-      ctx.fillRect(x, y, w, 1);
-      ctx.fillRect(x, y, 1, h);
-      ctx.fillStyle = p.dk;
-      ctx.fillRect(x, y + h - 1, w, 1);
-      ctx.fillRect(x + w - 1, y, 1, h);
+      // Darker lower half, joined to the top with a dithered row.
+      if (!back && !fl && h >= 7 && w >= 12) {
+        const m = Math.floor(h * 0.55);
+        row(p.md, m, h - m - 1, 1);
+        for (let i = 1; i < w - 1; i += 2) ctx.fillRect(x + i, y + m - 1, 1, 1);
+      }
+      row(back ? p.b : p.hi, 0, 1, cut);
+      ctx.fillRect(x, y + cut, 1, h - cut * 2);
+      row(p.dk, h - 1, 1, cut);
+      ctx.fillRect(x + w - 1, y + cut, 1, h - cut * 2);
+      if (!back && h >= 12 && w >= 18) {
+        // Inner shadow and a corner glint give big tiles some depth.
+        row(p.lo, h - 2, 1, 1);
+        ctx.fillRect(x + w - 2, y + 1, 1, h - 2);
+        ctx.fillStyle = p.gl;
+        ctx.fillRect(x + 2, y + 2, 5, 1);
+        ctx.fillRect(x + 2, y + 3, 1, 2);
+      }
     }
-    // Festive season: a cap of snow on top, with little drips on big tiles.
-    if (FESTIVE && !back && h >= 6 && w >= 8) {
-      ctx.fillStyle = ci === 6 ? "#c8ecff" : "#f4fbff";
-      ctx.fillRect(x + 1, y, w - 2, h >= 10 ? 2 : 1);
-      if (h >= 10)
-        for (let i = 2; i < w - 3; i += 4) ctx.fillRect(x + i, y + 2, 2, (x + i) % 3 ? 1 : 2);
-    }
-    if (!back && w >= 18 && h >= 10) {
-      ctx.fillStyle = p.dk;
-      const ox = x + Math.floor(w / 2) - 3,
-        oy = y + Math.floor(h / 2) - 3;
-      for (let i = 0; i < 9; i++)
-        if (((fl ? 0b101010101 : p.g) >> (8 - i)) & 1)
-          ctx.fillRect(ox + (i % 3) * 2, oy + Math.floor(i / 3) * 2, 2, 2);
+    if (!back && w >= 18 && h >= 9) {
+      const u = h >= 15 ? 3 : 2, // symbol pixel size
+        ox = x + Math.floor((w - u * 3) / 2),
+        oy = y + Math.floor((h - u * 3) / 2),
+        bits = fl ? 0b101010101 : p.g;
+      for (const [d, c] of [
+        [1, p.hi],
+        [0, p.dk],
+      ]) {
+        ctx.fillStyle = c;
+        for (let i = 0; i < 9; i++)
+          if ((bits >> (8 - i)) & 1) ctx.fillRect(ox + (i % 3) * u + d, oy + Math.floor(i / 3) * u + d, u, u);
+      }
     }
     if (fl && ((now / 110) | 0) % 2) {
       ctx.strokeStyle = "#fff";
@@ -226,74 +244,54 @@
     }
   }
 
-  // Draw text in the pixel font with a 1px drop shadow.
+  // Draw text in the pixel font with a drop shadow. Large text (16px) also
+  // gets a deeper shadow and a lighter top half.
   function txt(s, x, y, c, a, sz) {
     sz = sz || 8;
+    c = c || "#ffffff";
     ctx.font = sz + 'px "Press Start 2P", monospace';
     ctx.textAlign = a || "center";
     ctx.textBaseline = "top";
     ctx.fillStyle = "#000";
+    if (sz > 8) ctx.fillText(s, x + 2, y + 2);
     ctx.fillText(s, x + 1, y + 1);
-    ctx.fillStyle = c || "#fff";
+    ctx.fillStyle = c;
     ctx.fillText(s, x, y);
-  }
-
-  // FESTIVE EXTRAS (only drawn when FESTIVE is on).
-  // Snowflakes that fall gently over every scene.
-  const FLAKES = Array.from({ length: 46 }, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    ph: Math.random() * 6.28,
-    s: 0.5 + Math.random(),
-  }));
-  function festiveSnow(dt) {
-    const t = now / 1000;
-    for (const p of FLAKES) {
-      p.y += 14 * dt * p.s;
-      p.x += Math.sin(t * 0.8 + p.ph) * 6 * dt;
-      if (p.y > H) {
-        p.y = -2;
-        p.x = Math.random() * W;
-      }
-      ctx.fillStyle = p.s > 1.2 ? "#ffffff" : "rgba(235,248,255,.75)";
-      const sz = p.s > 1.2 ? 2 : 1;
-      ctx.fillRect(p.x | 0, p.y | 0, sz, sz);
+    if (sz > 8 && c.length === 7) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, y, W, sz * 0.45);
+      ctx.clip();
+      ctx.fillStyle = shade(c, 0.45);
+      ctx.fillText(s, x, y);
+      ctx.restore();
     }
   }
 
-  // A string of twinkling fairy lights hanging along row y.
-  const BULBS = ["#ff4a4a", "#4ae070", "#ffd23a", "#4aa8ff"];
-  function lights(y) {
-    ctx.fillStyle = "#1e4a2a";
-    for (let x = 0; x < W; x++) ctx.fillRect(x, y + Math.round(3 * Math.abs(Math.sin((x * Math.PI) / 24))), 1, 1);
-    for (let i = 0, x = 12; x < W; x += 24, i++)
-      for (const bx of [x - 6, x + 6]) {
-        const k = i * 2 + (bx > x ? 1 : 0),
-          by = y + Math.round(3 * Math.abs(Math.sin((bx * Math.PI) / 24))),
-          on = (((now / 380) | 0) + k) % 3 !== 0,
-          c = BULBS[k % 4];
-        ctx.fillStyle = "#2a2a2a";
-        ctx.fillRect(bx - 1, by + 1, 2, 1);
-        if (on) {
-          ctx.globalAlpha = 0.3;
-          ctx.fillStyle = c;
-          ctx.fillRect(bx - 2, by + 1, 4, 5);
-          ctx.globalAlpha = 1;
-        }
-        ctx.fillStyle = on ? c : shade(c, -0.55);
-        ctx.fillRect(bx - 1, by + 2, 2, 3);
-        if (on) {
-          ctx.fillStyle = "#fff";
-          ctx.fillRect(bx - 1, by + 2, 1, 1);
-        }
-      }
-  }
-
-  // A lumpy line of settled snow sitting on top of a ledge at row y.
-  function snowLedge(x0, y, w) {
-    ctx.fillStyle = "#f4fbff";
-    ctx.fillRect(x0, y - 1, w, 2);
-    for (let x = x0 + 2; x < x0 + w - 4; x += 7) ctx.fillRect(x, y - 2, 4 + (x % 3), 1);
+  // Floating score text: outlined so it reads over any scene, and it pops up
+  // a few pixels as it appears.
+  function popTxt(p) {
+    const age = p.max - p.life,
+      y = Math.round(p.y + Math.max(0, 1 - age / 0.12) * 6);
+    ctx.globalAlpha = Math.min(1, p.life * 4);
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    // Keep the message inside the screen when it belongs to an outer lane.
+    const hw = p.s.length * 4 + 2,
+      x = Math.max(hw, Math.min(W - hw, p.x));
+    ctx.fillStyle = "#000";
+    for (const [dx, dy] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+      [1, 1],
+    ])
+      ctx.fillText(p.s, x + dx, y + dy);
+    ctx.fillStyle = age < 0.08 ? "#fff" : p.c;
+    ctx.fillText(p.s, x, y);
+    ctx.globalAlpha = 1;
   }
 
   // Format a score as six digits, e.g. 001250.
@@ -412,6 +410,21 @@
         ridge("#221a52", (x) => 250 + 14 * Math.sin(x * 0.05) + 9 * Math.sin(x * 0.13 + 1));
         ridge("#0e0b2a", (x) => 280 + 10 * Math.sin(x * 0.07 + 2) + 6 * Math.sin(x * 0.21));
       },
+      live(pf, t) {
+        // Moon glow, and a shooting star every few seconds.
+        ctx.globalAlpha = 0.07 + 0.03 * Math.sin(t);
+        cc("#f2eec8", 140, 52, 24);
+        cc("#f2eec8", 140, 52, 19);
+        ctx.globalAlpha = 1;
+        const c = t % 6,
+          k = Math.floor(t / 6) % 4;
+        if (c < 0.7)
+          for (let i = 0; i < 12; i++) {
+            ctx.globalAlpha = (1 - i / 12) * (1 - c / 0.7);
+            dot("#ffffff", 172 - k * 22 - c * 150 + i * 2, 40 + k * 26 + c * 60 - i * 0.8, 2, 1);
+          }
+        ctx.globalAlpha = 1;
+      },
     },
     // Sun setting over the sea, with gulls.
     {
@@ -441,12 +454,25 @@
           const w = (30 - (y - 216) * 0.3) * (0.6 + r() * 0.5);
           R("#ffd870", 90 - w + (r() - 0.5) * 6, y, w * 2, 1);
         }
-        for (let i = 0; i < 5; i++) {
-          const x = 20 + r() * 140,
-            y = 30 + r() * 90;
-          R("#2a0f4f", x, y, 2, 1);
-          R("#2a0f4f", x + 2, y + 1, 1, 1);
-          R("#2a0f4f", x + 3, y, 2, 1);
+      },
+      live(pf, t) {
+        // Glitter on the water, a passing sailboat and wheeling gulls.
+        for (let i = 0; i < 26; i++) {
+          const v = Math.sin(t * 2 + i * 2.4);
+          if (v > 0) dot(v > 0.7 ? "#fff2a0" : "#ff9a40", 8 + ((i * 53) % 164), 216 + ((i * 29) % 90), 2 + v * 5, 1);
+        }
+        const x = ((t * 5) % 230) - 25;
+        for (let i = 0; i < 13; i++) dot("#fff0d0", x + 1, 194 + i, i * 0.6 + 1, 1);
+        dot("#5a2a3a", x, 192, 1, 17);
+        dot("#5a2a3a", x - 6, 208, 15, 2);
+        dot("#5a2a3a", x - 4, 210, 11, 1);
+        for (let i = 0; i < 4; i++) {
+          const gx = ((t * (7 + i * 2) + i * 60) % 200) - 10,
+            gy = 48 + i * 27 + Math.sin(t + i) * 4,
+            up = Math.sin(t * 5 + i * 2) > 0 ? -1 : 1;
+          dot("#2a0f4f", gx - 3, gy + up, 3, 1);
+          dot("#2a0f4f", gx, gy, 1, 1);
+          dot("#2a0f4f", gx + 1, gy + up, 3, 1);
         }
       },
     },
@@ -473,6 +499,23 @@
           R("#5a3a1a", x, y, 1, 2);
         }
         ridge("#1e6e2a", (x) => 270 + 10 * Math.sin(x * 0.08 + 4));
+      },
+      live(pf, t) {
+        // A sun with turning rays and a windmill on the hill.
+        for (let i = 0; i < 8; i++) {
+          const a = t * 0.25 + (i * Math.PI) / 4;
+          for (let d = 15; d < 20; d += 2) dot("#fff0a0", 22 + Math.cos(a) * d, 56 + Math.sin(a) * d, 2, 2);
+        }
+        cc("#ffe060", 22, 56, 11);
+        cc("#fff4b0", 20, 54, 6);
+        for (let i = 0; i < 30; i++) dot("#f4ead0", 160 - i * 0.12, 184 + i, 4 + i * 0.24, 1);
+        dot("#a83a2a", 159, 181, 6, 3);
+        dot("#5a3a1a", 160, 208, 4, 6);
+        for (let i = 0; i < 4; i++) {
+          const a = t * 0.9 + (i * Math.PI) / 2;
+          for (let d = 2; d < 17; d++)
+            dot(d > 5 ? "#ffffff" : "#8a6a4a", 161 + Math.cos(a) * d, 185 + Math.sin(a) * d, d > 5 ? 2 : 1, d > 5 ? 2 : 1);
+        }
       },
     },
     // Night skyline with lit windows and falling rain.
@@ -503,6 +546,27 @@
           x += w + 2;
         }
       },
+      live(pf, t) {
+        // Windows switching on and off, a neon sign and evening traffic.
+        for (let i = 0; i < 14; i++)
+          if (Math.sin(t * 0.7 + i * 1.9) > 0.3)
+            dot(i % 4 ? "#ffd860" : "#60e0ff", (i % 2 ? 169 : 2) + ((i * 7) % 8), 214 + ((i * 31) % 84), 2, 3);
+        dot("#0b0b18", 1, 176, 12, 38);
+        const on = Math.sin(t * 1.3) > -0.8;
+        [..."HOTEL"].forEach((c, i) => {
+          dot(on ? "#ff4a9a" : "#5a1a3a", 3, 179 + i * 7, 8, 5);
+          dot("#0b0b18", 5, 180 + i * 7, 4, 3);
+          dot(on ? "#ffb0d8" : "#5a1a3a", 6, 181 + i * 7, 2, 1);
+        });
+        dot("#08080f", 0, 312, W, 8);
+        for (let i = 0; i < 5; i++) {
+          const a = ((t * 30 + i * 47) % 210) - 15,
+            b = 195 - ((t * 24 + i * 53) % 210);
+          dot("#fff0b0", a, 313, 2, 1);
+          dot("#8a7a4a", a + 2, 313, 5, 1);
+          dot("#ff3a3a", b, 317, 2, 1);
+        }
+      },
     },
     // Desert pyramids and drifting sand.
     {
@@ -527,6 +591,26 @@
         ridge("#d09040", (x) => 262 + 10 * Math.sin(x * 0.035 + 2));
         ridge("#a86a30", (x) => 292 + 8 * Math.sin(x * 0.05 + 1));
       },
+      live(pf, t) {
+        // Shimmering sun and a camel train crossing the far dune.
+        ctx.globalAlpha = 0.16;
+        cc("#fff8d8", 42, 62, 21 + Math.sin(t * 1.5) * 2);
+        cc("#fff8d8", 42, 62, 27 + Math.sin(t * 1.5 + 1) * 2);
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < 4; i++) {
+          const x = ((t * 4 + i * 17) % 260) - 30,
+            y = Math.round(238 + 6 * Math.sin(x * 0.04)) - 10,
+            st = Math.sin(t * 5 + i) > 0 ? 1 : 0,
+            k = "#5a3018";
+          dot(k, x, y + 2, 9, 3);
+          dot(k, x + 3, y, 3, 2);
+          dot(k, x + 9, y, 1, 4);
+          dot(k, x + 9, y - 1, 3, 2);
+          dot(k, x + st, y + 5, 1, 5);
+          dot(k, x + 7 - st, y + 5, 1, 5);
+          if (i % 2) dot("#c83a3a", x + 3, y - 3, 3, 3);
+        }
+      },
     },
     // Icicles, crystals and falling snow.
     {
@@ -549,6 +633,18 @@
             hw = 5 + r() * 8;
           tri("#3a9ad0", x, H - h, H, hw);
           tri("#c8f4ff", x - 1, H - h, H - h * 0.3, hw * 0.3);
+        }
+      },
+      live(pf, t) {
+        // Glints travelling over the ice.
+        for (let i = 0; i < 12; i++) {
+          const v = Math.sin(t * 1.4 + i * 2.1);
+          if (v < 0.6) continue;
+          const x = (i * 47 + 6) % W,
+            y = i % 2 ? 40 + ((i * 13) % 40) : 262 + ((i * 17) % 50),
+            r = v > 0.9 ? 2 : 1;
+          dot("#ffffff", x - r, y, r * 2 + 1, 1);
+          dot("#ffffff", x, y - r, 1, r * 2 + 1);
         }
       },
     },
@@ -576,6 +672,19 @@
           }
         }
       },
+      live(pf, t) {
+        // Pulsing crater glow and bright lava sliding down the slopes.
+        ctx.globalAlpha = 0.14 + 0.06 * Math.sin(t * 3);
+        cc("#ff7a1a", 90, 116, 34);
+        cc("#ffb040", 90, 116, 24);
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < 18; i++) {
+          const f = (t * 0.09 + i / 18) % 1,
+            y = 122 + f * 198,
+            sd = i % 2 ? 1 : -1;
+          dot(i % 3 ? "#ff7a1a" : "#ffe070", 90 + sd * (8 + f * 88 + Math.sin(f * 20 + i) * 3), y, 2, 3);
+        }
+      },
     },
     // Underwater light rays, seaweed, fish and bubbles.
     {
@@ -596,13 +705,29 @@
           for (let y = 0; y < h; y++)
             R(i % 2 ? "#1a6a4a" : "#2a8a5a", x0 + Math.sin(y * 0.15 + i) * 3, 300 - y, 2, 1);
         }
-        for (let i = 0; i < 5; i++) {
-          const x = r() * W,
-            y = 40 + r() * 180;
-          R("#ffa040", x, y, 6, 3);
-          R("#ffa040", x + 6, y - 1, 2, 5);
-          R("#000", x + 1, y + 1, 1, 1);
+      },
+      live(pf, t) {
+        // Shoals of fish and a slow pulsing jellyfish.
+        for (let i = 0; i < 8; i++) {
+          const d = i % 2 ? 1 : -1,
+            q = (t * (8 + i * 2) + i * 61) % 220,
+            x = d > 0 ? q - 20 : W + 20 - q,
+            y = 46 + i * 31 + Math.sin(t * 1.5 + i) * 4,
+            c = ["#ffa040", "#ffe060", "#ff6a8a", "#7af0d0"][i % 4],
+            tail = Math.sin(t * 9 + i) > 0 ? 1 : 0;
+          dot(c, x, y, 7, 4);
+          dot(c, x + 1, y - 1, 5, 6);
+          dot(c, d > 0 ? x - 3 : x + 7, y - 1 + tail, 3, 5 - tail);
+          dot("#ffffff", x + 3, y - 1, 1, 6);
+          dot("#000000", d > 0 ? x + 5 : x + 1, y + 1, 1, 1);
         }
+        const jy = 150 + Math.sin(t * 0.6) * 40,
+          sq = Math.sin(t * 2.4) > 0 ? 1 : 0;
+        ctx.globalAlpha = 0.75;
+        for (let i = 0; i < 6; i++) dot("#e0a0ff", 8 - i * 0.8 - sq + 4, jy + i, 3 + i * 1.6 + sq * 2, 1);
+        for (let i = 0; i < 4; i++)
+          for (let k = 0; k < 9; k++) dot("#b070e0", 8 + i * 3 + Math.sin(t * 3 + k * 0.6 + i), jy + 6 + k, 1, 1);
+        ctx.globalAlpha = 1;
       },
     },
     // Ringed planet and an orbiting space station.
@@ -633,6 +758,20 @@
         R("#c8c8e0", 123, 46, 10, 30);
         R("#ff5050", 127, 40, 2, 6);
       },
+      live(pf, t) {
+        // Winking beacons and a shuttle flying past.
+        if (t % 1.2 < 0.6) dot("#ff8080", 126, 38, 4, 4);
+        if ((t + 0.6) % 1.2 < 0.6) dot("#80ffb0", 157, 60, 2, 2);
+        for (let i = 0; i < 8; i++) dot(Math.sin(t + i * 2) > 0 ? "#ffe890" : "#4a4a60", 100 + i * 8, 61, 3, 2);
+        const x = W + 20 - ((t * 16) % 260),
+          y = 296 - (W - x) * 0.12;
+        dot("#e8e8f4", x, y, 12, 4);
+        dot("#e8e8f4", x - 3, y + 1, 3, 2);
+        dot("#60c0ff", x + 1, y + 1, 3, 1);
+        dot("#ff5a4a", x + 7, y - 3, 4, 3);
+        dot("#9a9ab4", x + 2, y + 3, 10, 1);
+        dot("#ffd040", x + 12, y + 1, 2 + ((t * 20) | 0) % 4, 2);
+      },
     },
     // Orange trees and falling leaves.
     {
@@ -653,6 +792,26 @@
         }
         ridge("#7a4a20", (x) => 285 + 5 * Math.sin(x * 0.09));
         for (let i = 0; i < 30; i++) R(["#d8501a", "#ffb040"][i % 2], r() * W, 288 + r() * 30, 2, 1);
+      },
+      live(pf, t) {
+        // Low sunbeams, and geese heading south.
+        ctx.globalAlpha = 0.1 + 0.03 * Math.sin(t * 0.8);
+        ctx.fillStyle = "#fff4d8";
+        for (let i = 0; i < 4; i++)
+          poly([
+            [130, 60],
+            [130 - 60 - i * 45, 320],
+            [130 - 40 - i * 45, 320],
+          ]);
+        ctx.globalAlpha = 1;
+        const x = ((t * 9) % 260) - 30;
+        for (let i = -3; i <= 3; i++) {
+          const gx = x - Math.abs(i) * 7,
+            gy = 90 + i * 5,
+            up = Math.sin(t * 6 + i) > 0 ? -1 : 1;
+          dot("#5a3018", gx, gy, 4, 1);
+          dot("#5a3018", gx + 1, gy + up, 2, 1);
+        }
       },
     },
     // Pastel sky, lollipops and confetti.
@@ -681,6 +840,23 @@
         }
         ridge("#ff9ad0", (x) => 298 + 5 * Math.sin(x * 0.1));
         for (let x = 0; x < W; x += 8) R("#ffffff", x, 302, 4, 18);
+      },
+      live(pf, t) {
+        // Lollipop swirls turning, and little hearts floating up.
+        for (const [x, c] of [
+          [25, "#ff5a8a"],
+          [157, "#5ad0ff"],
+          [91, "#ffd23a"],
+        ])
+          for (let i = 0; i < 26; i++) {
+            const a = t * 0.8 + i * 0.42;
+            dot(i % 2 ? c : "#ffffff", x + Math.cos(a) * i * 0.42, 244 + Math.sin(a) * i * 0.42, 2, 2);
+          }
+        for (let i = 0; i < 6; i++) {
+          const x = (i % 2 ? 160 : 6) + Math.sin(t + i * 2) * 5,
+            y = 300 - ((t * 14 + i * 47) % 280);
+          heart(x, y, i % 3 ? "#ff5a8a" : "#ffffff");
+        }
       },
     },
     // Castle silhouette, full moon and bats.
@@ -721,6 +897,32 @@
           R("#3a2a4a", x, 262, 6, 9);
           R("#3a2a4a", x + 1, 260, 4, 2);
         }
+      },
+      live(pf, t) {
+        // Candlelit windows, a ghost at large and drifting mist.
+        ctx.globalAlpha = 0.09;
+        cc("#e8e0ff", 128, 66, 28);
+        ctx.globalAlpha = 1;
+        [
+          [38, 140],
+          [98, 140],
+          [66, 116],
+          [54, 170],
+          [80, 170],
+        ].forEach(([x, y], i) => {
+          if (Math.sin(t * 3 + i * 2) + Math.sin(t * 7.3 + i) > 0.5) dot("#fff0a0", x, y + 1, 3, 3);
+        });
+        const gx = 12 + Math.sin(t * 0.35) * 8,
+          gy = 176 + Math.sin(t * 1.1) * 12;
+        ctx.globalAlpha = 0.7;
+        dot("#f0e8ff", gx + 1, gy, 6, 1);
+        dot("#f0e8ff", gx, gy + 1, 8, 9);
+        for (let i = 0; i < 4; i++) dot("#f0e8ff", gx + i * 2, gy + 10, 1, 1 + ((((t * 4) | 0) + i) % 2));
+        dot("#160a22", gx + 2, gy + 3, 1, 2);
+        dot("#160a22", gx + 5, gy + 3, 1, 2);
+        ctx.globalAlpha = 0.12;
+        for (let i = 0; i < 6; i++) dot("#c8b8ff", ((t * (4 + i) + i * 70) % 260) - 70, 252 + i * 10, 70, 4);
+        ctx.globalAlpha = 1;
       },
     },
     // STORY SCENE 1 - volcanic dawn. The sun rises as the wave progresses.
@@ -1033,13 +1235,6 @@
     if (!t.th) t.th = THO[i];
   });
 
-  // Festive season: ramps and bins trimmed in holly red, pine green, gold
-  // and frost instead of each scene's usual accent colour.
-  if (FESTIVE) {
-    const XMAS = ["#ff5a50", "#5ae07a", "#ffd23a", "#c8f0ff"];
-    TH.forEach((t, i) => (t.acc = XMAS[i % 4]));
-  }
-
   // Plain rectangle on the scene canvas (used for the bedroom window).
   function sky0(x, y, w, h, c) {
     R(c, x, y, w, h);
@@ -1056,6 +1251,21 @@
     }
   };
 
+  // Filled rectangle drawn straight onto the game canvas, snapped to pixels.
+  const dot = (c, x, y, w, h) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  };
+
+  // A tiny 5x5 heart, used for lives in the top bar.
+  const heart = (x, y, c) => {
+    dot(c, x, y + 1, 5, 2);
+    dot(c, x, y, 2, 1);
+    dot(c, x + 3, y, 2, 1);
+    dot(c, x + 1, y + 3, 3, 1);
+    dot(c, x + 2, y + 4, 1, 1);
+  };
+
   // How far through the current wave the player is, from 0 to 1.
   // This drives the scenes that change as you play.
   function pfrac() {
@@ -1070,6 +1280,8 @@
     const T = TH[S.theme];
     g.clearRect(0, 0, W, H);
     T.draw(rng(S.theme * 977 + 13));
+    // The monitor bezel glows softly in the scene's accent colour.
+    document.documentElement.style.setProperty("--glow", rgb(T.acc).join(", "));
     S.parts = Array.from({ length: T.n }, () => ({
       x: Math.random() * W,
       y: T.part === "sand" ? 200 + Math.random() * 120 : Math.random() * H,
@@ -1312,37 +1524,6 @@
     gn.connect(dst);
     s.start(t);
     s.stop(t + dur + 0.02);
-  }
-
-  // Festive season instruments.
-  // A glockenspiel-style bell: a pure tone plus two quieter, higher
-  // "metal bar" overtones, all ringing away rather than holding.
-  function bell(f, t, len, v) {
-    for (const [r, a, d] of [
-      [1, 1, 1],
-      [2.76, 0.3, 0.45],
-      [5.4, 0.12, 0.2],
-    ]) {
-      if (f * r > 12000) continue;
-      const o = ac.createOscillator(),
-        gn = ac.createGain();
-      o.type = "sine";
-      o.frequency.value = f * r;
-      gn.gain.setValueAtTime(0.0001, t);
-      gn.gain.exponentialRampToValueAtTime(v * a, t + 0.004);
-      gn.gain.exponentialRampToValueAtTime(0.0001, t + len * d);
-      o.connect(gn);
-      gn.connect(mGain);
-      o.start(t);
-      o.stop(t + len * d + 0.03);
-    }
-  }
-
-  // Sleigh bells: a bright shake of noise with a few tiny jingles in it.
-  function sleigh(t, v) {
-    noise(t, 0.08, v * 1.4, 8000, mGain);
-    for (const fr of [3900, 5200, 6600])
-      tone("sine", fr * (0.97 + Math.random() * 0.06), t + Math.random() * 0.012, 0.05, v * 0.22, mGain);
   }
 
   // THE MUSIC
@@ -1680,23 +1861,17 @@
       if (st % 4 === 0) tone("triangle", mf(rt + [0, 7, 12, 7][st >> 2]), t, sp * 3.5, 0.42, mGain);
     } else if (st % 2 === 0)
       tone("triangle", mf(rt + [0, 12, 7, 12][(st >> 1) % 4]), t, sp * 1.6, 0.42, mGain);
-    // Same notes all year round. In the festive season the arpeggio becomes
-    // a twinkling celesta, the melody is doubled by a glockenspiel an octave
-    // up, and the hi-hats become sleigh bells.
-    const ap = ARPS[sg.as],
-      an = mf(sg.ch[b][ap[st % ap.length]] + 12 + tr);
-    if (FESTIVE) bell(an, t, 0.45, 0.045);
-    else tone(P12, an, t, sp * 0.8, 0.05, mGain);
+    const ap = ARPS[sg.as];
+    tone(P12, mf(sg.ch[b][ap[st % ap.length]] + 12 + tr), t, sp * 0.8, 0.05, mGain);
     const lw = [P25, P50, P12][sg.lw];
     for (const e of sg.mel[b])
       if (e[0] === st) {
-        tone(lw, mf(e[1] + tr), t, e[2] * sp * 0.92, FESTIVE ? 0.1 : 0.15, mGain, 0, e[2] >= 3);
-        if (FESTIVE) bell(mf(e[1] + tr + 12), t, Math.max(0.7, e[2] * sp * 2.5), 0.09);
+        tone(lw, mf(e[1] + tr), t, e[2] * sp * 0.92, 0.15, mGain, 0, e[2] >= 3);
         if (sg.echo) tone(lw, mf(e[1] + tr), t + sp * 3, e[2] * sp * 0.8, 0.05, mGain);
       }
     const kick = () => tone("sine", 150, t, 0.13, 0.7, mGain, 40),
       snare = (v) => noise(t, 0.12, v, 1800, mGain),
-      hat = FESTIVE ? (d, v) => sleigh(t, Math.min(0.09, v * 1.3)) : (d, v) => noise(t, d, v, 7000, mGain);
+      hat = (d, v) => noise(t, d, v, 7000, mGain);
     if (sg.ds === 0) {
       if (st === 0 || st === 8 || (b & 1 && st === 14)) kick();
       if (st === 4 || st === 12) snare(0.25);
@@ -1863,6 +2038,10 @@
     S.stack = [];
     S.tiles = [];
     S.fallers = [];
+    S.ghosts = [];
+    S.beams = [];
+    S.slide = [[], [], [], [], []];
+    S.land = null;
     S.drops = 0;
     S.spawnT = 600;
     if (S.wtype === "clearbin") prefill();
@@ -1985,9 +2164,9 @@
       S.fx.push({
         x,
         y,
-        vx: (Math.random() - 0.5) * 120,
-        vy: -Math.random() * 120,
-        life: 0.6,
+        vx: (Math.random() - 0.5) * 130,
+        vy: 20 - Math.random() * 150,
+        life: 0.4 + Math.random() * 0.4,
         col: col === 7 ? (Math.random() * 7) | 0 : col,
       });
   }
@@ -2015,6 +2194,7 @@
   function catchT(tl) {
     S.stack.push(tl.col);
     SFX.catch();
+    S.dip = 0.14;
     if (S.wtype === "bonus") addPts(50);
     burst(S.px + 15, PY - S.stack.length * 6, tl.col, 4);
     if (S.wtype === "catch") {
@@ -2114,12 +2294,17 @@
           let n = 1;
           while (at(c + dc * n, r + dr * n) === v) n++;
           if (n >= 3) {
-            lines.push({ k, n, c, r });
+            lines.push({ k, n, c, r, d: [dc, dr] });
             for (let i = 0; i < n; i++) mark[c + dc * i][r + dr * i] = 1;
           }
         }
       }
     return { lines, mark };
+  }
+
+  // Leave a flashing, shrinking copy of a bin tile where it was cleared.
+  function ghost(c, r) {
+    S.ghosts.push({ x: 15 + c * 30 + 1, y: rowY(r), col: S.grid[c][r], life: 0.32 });
   }
 
   // Clear every line, score it, let tiles settle, then repeat for chain
@@ -2145,13 +2330,37 @@
       else if (S.wtype === "big") S.prog += lines.filter((l) => l.n >= 4).length;
       else if (S.wtype === "clearbin") for (const m of mark) S.prog += m.filter(Boolean).length;
       for (let c = 0; c < 5; c++)
-        for (let r = 0; r < 5; r++) if (mark[c][r]) burst(15 + c * 30 + 15, rowY(r) + 10, S.grid[c][r], 6);
+        for (let r = 0; r < 5; r++) if (mark[c][r]) {
+            burst(15 + c * 30 + 15, rowY(r) + 10, S.grid[c][r], 9);
+            ghost(c, r);
+          }
+      for (const l of lines) {
+        const [dc, dr] = l.d;
+        S.beams.push({
+          x: 30 + l.c * 30,
+          y: rowY(l.r) + 10,
+          x2: 30 + (l.c + dc * (l.n - 1)) * 30,
+          y2: rowY(l.r + dr * (l.n - 1)) + 10,
+          life: 0.3,
+        });
+      }
       const l0 = lines[0];
       S.pops.push({ x: 15 + l0.c * 30 + 15, y: rowY(l0.r), s: "+" + pts, c: "#ffd23a", life: 1.2 });
       if (lines.some((l) => l.k === "d"))
         S.pops.push({ x: 90, y: BY - 14, s: "DIAGONAL!", c: "#c45cff", life: 1.2 });
       if (chain > 1) S.pops.push({ x: 90, y: BY - 24, s: "CHAIN x" + chain, c: "#3ad35a", life: 1.2 });
-      for (let c = 0; c < 5; c++) S.grid[c] = S.grid[c].filter((v, r) => !mark[c][r]);
+      // Tiles above a cleared one are drawn sliding down into their new slot.
+      for (let c = 0; c < 5; c++) {
+        let gone = 0;
+        const sl = [];
+        S.grid[c].forEach((v, r) => {
+          if (mark[c][r]) gone++;
+          else sl.push((S.slide[c][r] || 0) + gone * CH);
+        });
+        S.slide[c] = sl;
+        S.grid[c] = S.grid[c].filter((v, r) => !mark[c][r]);
+      }
+      S.slideT = 0.2;
       SFX.match(chain);
     }
     checkGoal();
@@ -2196,8 +2405,13 @@
   function zap(c) {
     const n = S.grid[c].length,
       pts = n ? n * 200 : 100;
-    for (let r = 0; r < n; r++) burst(15 + c * 30 + 15, rowY(r) + 10, S.grid[c][r], 8);
+    for (let r = 0; r < n; r++) {
+      burst(15 + c * 30 + 15, rowY(r) + 10, S.grid[c][r], 10);
+      ghost(c, r);
+    }
+    S.beams.push({ x: 30 + c * 30, y: BY, x2: 30 + c * 30, y2: BY + CH * 5, life: 0.35 });
     S.grid[c] = [];
+    S.slide[c] = [];
     addPts(pts);
     if (S.wtype === "clearbin") S.prog += n;
     S.wflash = 0.35;
@@ -2212,6 +2426,7 @@
   function levelClear() {
     S.state = "clear";
     S.stateT = 0;
+    S.fw = 0;
     S.bonus = (S.maxDrops - S.drops) * 1000 + S.level * 500;
     S.score += S.bonus;
     SFX.clear();
@@ -2308,7 +2523,22 @@
       f.life -= dt;
     }
     S.fx = S.fx.filter((f) => f.life > 0);
+    for (const q of [S.ghosts, S.beams]) for (const e of q) e.life -= dt;
+    S.ghosts = S.ghosts.filter((e) => e.life > 0);
+    S.beams = S.beams.filter((e) => e.life > 0);
+    S.slideT = Math.max(0, S.slideT - dt);
+    if (!S.slideT) S.slide = S.slide.map((a) => a.map((o) => Math.max(0, o - dt * 260)));
+    if (S.land && (S.land.t -= dt) <= 0) S.land = null;
+    S.dip = Math.max(0, S.dip - dt);
+    S.shown = S.shown > S.score ? S.score : S.shown + (S.score - S.shown) * Math.min(1, dt * 10);
+    if (S.score - S.shown < 5) S.shown = S.score;
+    // Fireworks while the wave-clear banner is up.
+    if (S.state === "clear" && S.fw < 6 && S.stateT > 0.15 + S.fw * 0.35) {
+      burst(25 + Math.random() * 130, (S.fw % 2 ? 180 : 50) + Math.random() * 25, (S.fw * 2 + S.level) % 7, 22);
+      S.fw++;
+    }
     for (const p of S.pops) {
+      p.max = p.max || p.life + dt;
       p.y -= 18 * dt;
       p.life -= dt;
     }
@@ -2388,7 +2618,10 @@
           if (!wild(f.c)) zap(f.c);
           continue;
         }
-        if (S.grid[f.c].length < 5) S.grid[f.c].push(f.col);
+        if (S.grid[f.c].length < 5) {
+          S.grid[f.c].push(f.col);
+          S.land = { c: f.c, r: S.grid[f.c].length - 1, t: 0.14 };
+        }
         burst(15 + f.c * 30 + 15, ty + CH - 2, f.col, 3);
       }
     }
@@ -2417,39 +2650,8 @@
   // Draw the playfield: ramp, tumbling tiles, bin, paddle, effects, top bar.
   function drawPlay() {
     const T = TH[S.theme];
-    ctx.fillStyle = "rgba(8,6,20,.74)";
-    poly([
-      [ex(0, 0), RT],
-      [ex(5, 0), RT],
-      [ex(5, 1), RB],
-      [ex(0, 1), RB],
-    ]);
-    ctx.globalAlpha = 0.16;
-    ctx.fillStyle = T.acc;
-    poly([
-      [ex(S.lane, 0), RT],
-      [ex(S.lane + 1, 0), RT],
-      [ex(S.lane + 1, 1), RB],
-      [ex(S.lane, 1), RB],
-    ]);
-    for (let k = 0; k < 10; k++) {
-      const tt = (k / 10 + S.scroll) % 1,
-        y = Math.round(RT + tt * (RB - RT));
-      ctx.fillRect(ex(0, tt), y, ex(5, tt) - ex(0, tt), 1);
-    }
-    ctx.globalAlpha = 0.4;
-    ctx.strokeStyle = T.acc;
-    ctx.lineWidth = 1;
-    for (let e = 0; e <= 5; e++) {
-      ctx.beginPath();
-      ctx.moveTo(ex(e, 0), RT);
-      ctx.lineTo(ex(e, 1), RB);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = T.acc;
-    ctx.fillRect(Math.round(ex(0, 0)) - 2, RT - 3, Math.round(ex(5, 0) - ex(0, 0)) + 4, 2);
-    ctx.fillRect(13, RB, 154, 2);
+    drawRamp(T);
+    // Tiles on the ramp, each with a soft shadow on the belt below it.
     for (const tl of S.tiles) {
       const p = tl.acc / S.stepMs,
         tt = Math.min(1, tl.t + p / STEPS),
@@ -2459,74 +2661,212 @@
         bh = 5 + tt * 7,
         c = Math.cos(p * Math.PI),
         hh = Math.max(1, bh * Math.abs(c));
+      ctx.globalAlpha = 0.45;
+      dot("#000000", cx - lw / 2 + 3, y, lw - 4, 2 + (1 - Math.abs(c)) * 3);
+      ctx.globalAlpha = 1;
       tile(cx - lw / 2 + 1.5, y - hh, lw - 3, hh, tl.col, c < 0);
     }
-    ctx.fillStyle = "rgba(8,6,20,.8)";
-    ctx.fillRect(14, BY - 1, 152, CH * 5 + 2);
-    ctx.strokeStyle = T.acc;
-    ctx.globalAlpha = 0.7;
-    ctx.strokeRect(13.5, BY - 1.5, 153, CH * 5 + 3);
-    if (FESTIVE) {
-      ctx.globalAlpha = 1;
-      snowLedge(13, BY - 2, 155);
-      ctx.globalAlpha = 0.12;
-    }
-    ctx.globalAlpha = 0.12;
-    ctx.fillStyle = T.acc;
-    for (let c = 1; c < 5; c++) ctx.fillRect(15 + c * 30, BY, 1, CH * 5);
-    ctx.globalAlpha = 1;
-    for (let c = 0; c < 5; c++)
-      for (let r = 0; r < S.grid[c].length; r++) tile(15 + c * 30 + 1, rowY(r), 28, CH - 2, S.grid[c][r]);
-    for (const f of S.fallers) tile(15 + f.c * 30 + 1, f.y, 28, CH - 2, f.col);
-    const px = Math.round(S.px);
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = "#fff";
-    for (let y = PY + 6; y < BY - 1; y += 3) ctx.fillRect(px + 14, y, 2, 1);
-    ctx.globalAlpha = 1;
-    for (let i = 0; i < S.stack.length; i++) tile(px + 1, PY - (i + 1) * 6, 28, 6, S.stack[i]);
-    if (S.stack.length >= 5 && S.state === "play" && blink()) txt("FULL", px + 15, PY - 40, "#ff6060");
-    if (FESTIVE) {
-      // Candy-cane paddle: diagonal red and white stripes.
-      for (let r = 0; r < 5; r++)
-        for (let i = 0; i < 30; i++) {
-          ctx.fillStyle = ((i + r) >> 2) & 1 ? (r === 4 ? "#8a1a1a" : "#e8403c") : r === 4 ? "#a8a8b8" : "#fff";
-          ctx.fillRect(px + i, PY + r, 1, 1);
-        }
-    } else {
-      ctx.fillStyle = "#c8c8d8";
-      ctx.fillRect(px, PY, 30, 5);
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(px, PY, 30, 1);
-      ctx.fillStyle = "#5a5a74";
-      ctx.fillRect(px, PY + 4, 30, 1);
-    }
-    ctx.fillStyle = "#ffd23a";
-    ctx.fillRect(px + 13, PY + 1, 4, 3);
+    drawBin(T);
+    drawPaddle(T);
     for (const d of S.debris) tile(d.x, d.y, 28, 6, d.col);
+    // Sparkles shrink and cool from white to the tile's colour.
     for (const f of S.fx) {
-      ctx.fillStyle = PAL[f.col].hi;
-      ctx.fillRect(f.x | 0, f.y | 0, 2, 2);
+      const z = f.life > 0.45 ? 3 : f.life > 0.2 ? 2 : 1;
+      dot(f.life > 0.6 ? "#ffffff" : f.life > 0.3 ? PAL[f.col].hi : PAL[f.col].b, f.x, f.y, z, z);
     }
-    for (const p of S.pops) txt(p.s, p.x, p.y | 0, p.c);
-    ctx.fillStyle = "rgba(0,0,0,.62)";
-    ctx.fillRect(0, 0, W, 30);
-    txt(pad6(S.score), 4, 4, "#fff", "left");
+    for (const p of S.pops) if (p.max) popTxt(p);
+    drawHud(T);
+  }
+
+  // The conveyor ramp: a dark glass belt with moving bands, a spotlight on
+  // the paddle's lane and side rails with lights that run with the belt.
+  function drawRamp(T) {
+    const quad = (a, b, t0, t1) =>
+        poly([
+          [ex(a, t0), RT + t0 * (RB - RT)],
+          [ex(b, t0), RT + t0 * (RB - RT)],
+          [ex(b, t1), RT + t1 * (RB - RT)],
+          [ex(a, t1), RT + t1 * (RB - RT)],
+        ]),
+      fade = (a0, a1, c) => {
+        const gr = ctx.createLinearGradient(0, RT, 0, RB),
+          v = rgb(c).join(",");
+        gr.addColorStop(0, "rgba(" + v + "," + a0 + ")");
+        gr.addColorStop(1, "rgba(" + v + "," + a1 + ")");
+        return gr;
+      };
+    ctx.fillStyle = fade(0.88, 0.72, "#080614");
+    quad(0, 5, 0, 1);
+    // Every other section of the belt is slightly lighter.
+    ctx.fillStyle = fade(0.03, 0.12, HEX(T.acc));
+    for (let k = 0; k < 10; k += 2) {
+      const a = (k / 10 + S.scroll) % 1;
+      quad(0, 5, a, Math.min(1, a + 0.1));
+      if (a > 0.9) quad(0, 5, 0, a - 0.9);
+    }
+    // Spotlight on the current lane, following the paddle as it glides.
+    const l = (S.px - 15) / 30;
+    ctx.fillStyle = fade(0.05, 0.38, HEX(T.acc));
+    quad(l, l + 1, 0, 1);
+    ctx.strokeStyle = T.acc;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.3;
+    for (let e = 1; e < 5; e++) {
+      ctx.beginPath();
+      ctx.moveTo(ex(e, 0), RT);
+      ctx.lineTo(ex(e, 1), RB);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // Side rails.
+    for (const sd of [0, 1])
+      for (let y = RT; y < RB; y++) {
+        const x = Math.round(ex(sd * 5, (y - RT) / (RB - RT))) + (sd ? 0 : -3);
+        dot("#14101f", x, y, 3, 1);
+        dot("#6a6484", x + (sd ? 2 : 0), y, 1, 1);
+      }
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10 + S.scroll) % 1,
+        y = RT + a * (RB - RT);
+      for (const sd of [0, 1]) dot(k % 2 ? T.acc : "#5a5470", ex(sd * 5, a) + (sd ? 0 : -3), y, 3, 2);
+    }
+    // Lit bars at the top and bottom of the ramp.
+    const x0 = Math.round(ex(0, 0)) - 4,
+      w0 = Math.round(ex(5, 0) - ex(0, 0)) + 8;
+    dot(T.acc, x0, RT - 3, w0, 2);
+    dot("#14101f", x0, RT - 1, w0, 1);
+    ctx.globalAlpha = 0.25;
+    dot(T.acc, 12, RB - 2, 156, 6);
+    ctx.globalAlpha = 1;
+    dot(T.acc, 11, RB, 158, 2);
+    ctx.globalAlpha = 0.6;
+    dot("#ffffff", 11, RB, 158, 1);
+    ctx.globalAlpha = 1;
+  }
+
+  // Scene accents are all '#rrggbb'; this guards against short forms.
+  const HEX = (c) => (c.length === 7 ? c : "#ffffff");
+
+  // The bin and everything in it.
+  function drawBin(T) {
+    const bh = CH * 5;
+    dot("rgba(8,6,20,.82)", 14, BY - 1, 152, bh + 2);
+    // Faint slots show where tiles will sit; the current lane is lit.
+    for (let c = 0; c < 5; c++)
+      for (let r = 0; r < 5; r++) {
+        ctx.globalAlpha = c === S.lane ? 0.13 : 0.05;
+        dot(T.acc, 17 + c * 30, rowY(r) + 1, 26, CH - 4);
+      }
+    // Frame: dark outer edge, accent line and bright corners.
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#14101f";
+    ctx.strokeRect(11.5, BY - 3.5, 157, bh + 7);
+    ctx.strokeStyle = T.acc;
+    ctx.globalAlpha = 0.75;
+    ctx.strokeRect(12.5, BY - 2.5, 155, bh + 5);
+    ctx.globalAlpha = 1;
+    for (const x of [12, 160]) for (const y of [BY - 3, BY + bh + 2]) dot("#ffffff", x, y, 8, 1);
+    for (const x of [12, 167]) for (const y of [BY - 3, BY + bh - 5]) dot("#ffffff", x, y, 1, 8);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(13, 0, 154, BY + bh + 2);
+    ctx.clip();
+    for (let c = 0; c < 5; c++)
+      for (let r = 0; r < S.grid[c].length; r++) {
+        const sq = S.land && S.land.c === c && S.land.r === r ? Math.round(Math.sin((S.land.t / 0.14) * Math.PI) * 4) : 0;
+        tile(15 + c * 30 + 1, rowY(r) + sq - (S.slide[c][r] || 0), 28, CH - 2 - sq, S.grid[c][r]);
+      }
+    // Cleared tiles flash white, then shrink away.
+    for (const q of S.ghosts) {
+      const k = q.life / 0.32,
+        w = Math.round(28 * Math.min(1, k * 1.4)),
+        h = Math.round((CH - 2) * Math.min(1, k * 1.4));
+      dot(k > 0.65 ? "#ffffff" : PAL[q.col === 7 ? 6 : q.col].hi, q.x + (28 - w) / 2, q.y + (CH - 2 - h) / 2, w, h);
+    }
+    ctx.restore();
+    // A streak of light through each completed line.
+    for (const b of S.beams) {
+      const n = Math.max(Math.abs(b.x2 - b.x), Math.abs(b.y2 - b.y)),
+        z = Math.ceil(b.life * 14);
+      ctx.globalAlpha = Math.min(1, b.life * 4);
+      for (let i = 0; i <= n; i += 2)
+        dot("#ffffff", b.x + ((b.x2 - b.x) * i) / n - z / 2, b.y + ((b.y2 - b.y) * i) / n - z / 2, z, z);
+      ctx.globalAlpha = 1;
+    }
+    // Falling tiles leave a short trail of their own colour.
+    for (const f of S.fallers) {
+      const x = 15 + f.c * 30 + 1,
+        c = PAL[f.col === 7 ? ((now / 90) | 0) % 7 : f.col].b;
+      for (let i = 1; i < 4; i++) {
+        ctx.globalAlpha = 0.32 - i * 0.08;
+        dot(c, x + i * 2, f.y - i * 6, 28 - i * 4, 6);
+      }
+      ctx.globalAlpha = 1;
+      tile(x, f.y, 28, CH - 2, f.col);
+    }
+  }
+
+  // The paddle, the tiles it holds and the dotted aiming line below it.
+  function drawPaddle(T) {
+    const px = Math.round(S.px),
+      y = PY + (S.dip > 0 ? Math.round(Math.sin((S.dip / 0.14) * Math.PI) * 2) : 0);
+    ctx.globalAlpha = 0.6;
+    for (let k = 0; k < 3; k++) dot(T.acc, px + 14, PY + 6 + ((k * 3 + now / 60) % 8), 2, 1);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < S.stack.length; i++) tile(px + 1, y - (i + 1) * 6, 28, 6, S.stack[i]);
+    if (S.stack.length >= 5 && S.state === "play" && blink()) txt("FULL", px + 15, PY - 40, "#ff6060");
+    // Glow, metal body, accent end caps and a pulsing gold core.
+    ctx.globalAlpha = 0.22 + (S.dip > 0 ? 0.4 : 0);
+    dot(T.acc, px - 2, y - 1, 34, 8);
+    ctx.globalAlpha = 1;
+    dot("#14101f", px - 1, y, 32, 6);
+    dot("#b8b8cc", px, y, 30, 5);
+    dot("#ffffff", px + 1, y, 28, 1);
+    dot("#8a8aa4", px, y + 3, 30, 1);
+    dot("#4a4a64", px, y + 4, 30, 1);
+    for (const x of [px, px + 26]) {
+      dot(T.acc, x, y + 1, 4, 3);
+      dot("#ffffff", x + 1, y + 1, 2, 1);
+    }
+    dot("#5a3a00", px + 11, y + 1, 8, 3);
+    dot(Math.sin(now / 200) > 0 ? "#ffe890" : "#ffd23a", px + 12, y + 1, 6, 3);
+  }
+
+  // The top bar: score, wave, lives, goal and a progress line.
+  function drawHud(T) {
+    dot("rgba(6,4,16,.8)", 0, 0, W, 30);
+    txt(pad6(Math.round(S.shown)), 4, 4, "#ffffff", "left");
     txt("WAVE " + S.level, 90, 4, "#ffd23a");
-    for (let i = 0; i < S.maxDrops; i++) {
-      ctx.fillStyle = i < S.drops ? "#e8403c" : "#4a4a66";
-      ctx.fillRect(176 - (S.maxDrops - i) * 7, 4, 5, 7);
-    }
+    // One heart per life; lost lives turn dark.
+    for (let i = 0; i < S.maxDrops; i++) heart(176 - (S.maxDrops - i) * 7, 5, i < S.drops ? "#3a3450" : "#ff4a5a");
     txt(progText(), 4, 17, "#9eefff", "left");
     // On score waves, show the gold colour next to the target.
     if (S.gold >= 0 && S.state !== "title") tile(84, 17, 12, 8, S.gold);
     txt("HI " + pad6(Math.max(hi, S.score)), 176, 17, "#b8b0d0", "right");
-    if (FESTIVE) lights(24);
+    dot("#2a2440", 0, 28, W, 2);
+    const w = Math.round(W * pfrac());
+    if (w) {
+      dot(T.acc, 0, 28, w, 2);
+      dot("#ffffff", w - 2, 28, 2, 2);
+    }
   }
 
-  // Dark strip behind on-screen messages.
-  function banner(y, h) {
-    ctx.fillStyle = "rgba(0,0,0,.6)";
-    ctx.fillRect(0, y, W, h);
+  // Dark panel behind on-screen messages, edged with lines of light that
+  // sweep open. open is how long the panel has been up, in seconds.
+  function banner(y, h, open) {
+    const k = 1 - Math.pow(1 - Math.min(1, open / 0.35), 3),
+      w = W * k,
+      c = TH[S.theme].acc;
+    dot("rgba(6,4,16,.82)", 0, y, W, h);
+    if (w < 1) return;
+    ctx.globalAlpha = 0.3;
+    for (const yy of [y - 1, y + h - 2]) dot(c, 90 - w / 2, yy, w, 3);
+    ctx.globalAlpha = 1;
+    for (const yy of [y, y + h - 1]) {
+      dot(c, 90 - w / 2, yy, w, 1);
+      dot("#ffffff", 90 - w / 6, yy, w / 3, 1);
+    }
   }
 
   // Alternates true/false about twice a second, for flashing text.
@@ -2732,51 +3072,43 @@
           ctx.fillStyle = "rgba(0,0,0,.5)";
           ctx.fillRect(x + 2, Math.round(y) + 2, bs, bs);
           tile(x, y, bs, bs, cols[i % cols.length], p < 1 && p > 0.5);
+          // A diagonal glint sweeps across the finished logo.
+          if (p === 1 && Math.abs(x + y * 0.5 - (((t * 110) % 420) - 60)) < 7) {
+            ctx.globalAlpha = 0.6;
+            dot("#ffffff", x, y, bs, bs);
+            ctx.globalAlpha = 1;
+          }
         }
     });
   }
 
   // The title screen: logo, then instructions or the high score table.
   function drawTitle() {
-    ctx.fillStyle = "rgba(0,0,0,.45)";
+    // Darker behind the logo, clearing towards the foot so the scene shows.
+    const gr = ctx.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, "rgba(4,2,14,.6)");
+    gr.addColorStop(0.7, "rgba(4,2,14,.35)");
+    gr.addColorStop(1, "rgba(4,2,14,.1)");
+    ctx.fillStyle = gr;
     ctx.fillRect(0, 0, W, H);
     logo("TILEFALL", 20, 24, 5, 3, [0, 3, 2, 1, 4, 5, 0, 3], 0.1);
     logo("64", 63, 54, 8, 6, [1, 2], 0.7);
-    if (FESTIVE) {
-      // A Santa hat drops onto the first T once the logo has landed.
-      const p = Math.min(1, Math.max(0, (S.stateT - 1.3) / 0.3)),
-        hy = Math.round(-(1 - p) * (1 - p) * 40);
-      if (p > 0) {
-        ctx.fillStyle = "#c42a2a";
-        for (let y = 0; y < 9; y++) ctx.fillRect(20 + y, 13 + y + hy, 15 - y * 1.2, 1);
-        ctx.fillRect(29, 12 + hy, 6, 2);
-        ctx.fillRect(34, 13 + hy, 3, 2);
-        ctx.fillStyle = "#e8403c";
-        for (let y = 2; y < 9; y++) ctx.fillRect(21 + y, 13 + y + hy, 4, 1);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(18, 21 + hy, 19, 3);
-        ctx.fillStyle = "#d8e8f0";
-        ctx.fillRect(18, 23 + hy, 19, 1);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(36, 14 + hy, 3, 3);
-        ctx.fillRect(37, 13 + hy, 1, 5);
-        ctx.fillRect(35, 15 + hy, 5, 1);
-      }
-      lights(0);
-    }
-    const sh = (S.stateT * 0.5) % 2;
-    if (S.stateT > 1.5 && sh < 0.35) {
-      const x = (20 + (sh / 0.35) * 150) | 0;
-      ctx.fillStyle = "rgba(255,255,255,.55)";
-      ctx.fillRect(x, 24, 2, 70);
-    }
     for (let i = 0; i < 5; i++) {
       const p = (now / 420 + i * 0.25) % 1,
         c = Math.cos(p * Math.PI),
         h = Math.max(1, 8 * Math.abs(c));
       tile(28 + i * 26, 106 - h / 2, 22, h, i, c < 0);
     }
-    const ph = S.stateT % 15;
+    const ph = S.stateT % 15,
+      acc = TH[S.theme].acc;
+    // Panel behind the instructions or the high score table.
+    dot("rgba(6,4,16,.72)", 6, 115, 168, 126);
+    ctx.globalAlpha = 0.7;
+    dot(acc, 7, 114, 166, 1);
+    dot(acc, 7, 241, 166, 1);
+    dot(acc, 5, 116, 1, 124);
+    dot(acc, 174, 116, 1, 124);
+    ctx.globalAlpha = 1;
     if (table.length && ph >= 9) {
       txt("HIGH SCORES", 90, 120, "#ffd23a");
       table
@@ -2803,9 +3135,18 @@
         txt(s, 90, 204 + i * 11, "#9eefff"),
       );
     }
-    if (blink()) txt(S.armed ? "TAP TO PLAY" : "TAP TO START", 90, 250, "#ffd23a");
-    txt("HI " + pad6(hi), 90, 270, "#b8b0d0");
-    if (FESTIVE) txt("MERRY CHRISTMAS!", 90, 285, ((now / 600) | 0) % 2 ? "#ff5a50" : "#5ae07a");
+    // Start button with a gentle pulse.
+    const lit = blink();
+    dot("#5a3a00", 34, 249, 112, 19);
+    dot(lit ? "#ffe070" : "#ffd23a", 34, 247, 112, 18);
+    dot("#fff4c0", 35, 247, 110, 1);
+    dot("#c8901a", 35, 264, 110, 1);
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#2a1a00";
+    ctx.fillText(S.armed ? "TAP TO PLAY" : "TAP TO START", 91, 252);
+    txt("HI " + pad6(hi), 90, 277, "#d8d0f0");
     txt("(C) 2026 AA SOFTWARE", 90, 300, "#5ee6a0");
   }
 
@@ -2825,7 +3166,6 @@
       );
     ctx.drawImage(bgc, 0, 0);
     drawParts(dt);
-    if (FESTIVE) festiveSnow(dt);
     {
       const T = TH[S.theme];
       if (T.live) T.live(pfrac(), now / 1000);
@@ -2843,7 +3183,7 @@
       }
       const T = TH[S.theme];
       if (S.state === "intro") {
-        banner(72, 112);
+        banner(72, 112, S.stateT);
         txt(S.wtype === "bonus" ? "BONUS!" : "WAVE " + S.level, 90, 80, "#ffd23a", "center", 16);
         txt(T.name, 90, 102, T.acc);
         txt(goalText(), 90, 118, "#fff");
@@ -2859,13 +3199,13 @@
         }
       }
       if (S.state === "clear") {
-        banner(80, 78);
+        banner(80, 78, S.stateT);
         txt("WAVE " + S.level, 90, 88, "#fff");
         txt("CLEAR!", 90, 102, "#3ad35a", "center", 16);
         txt("BONUS " + S.bonus, 90, 128, "#ffd23a");
       }
       if (S.state === "over") {
-        banner(70, 110);
+        banner(70, 110, S.stateT);
         txt("GAME", 90, 80, "#e8403c", "center", 16);
         txt("OVER", 90, 100, "#e8403c", "center", 16);
         txt("SCORE " + pad6(S.score), 90, 126, "#fff");
@@ -2874,7 +3214,7 @@
           txt(S.qual ? "TAP TO SAVE SCORE" : "TAP TO CONTINUE", 90, 160, "#9eefff");
       }
       if (S.state === "entry") {
-        banner(60, 170);
+        banner(60, 170, S.stateT);
         txt("NEW HIGH SCORE!", 90, 70, "#ffd23a");
         txt(pad6(S.score), 90, 86, "#fff");
         txt("ENTER YOUR NAME", 90, 106, "#9eefff");
@@ -2892,8 +3232,8 @@
         txt("TAP TO CONFIRM", 90, 214, "#ffd23a");
       }
       if (S.state === "pause") {
-        banner(100, 56);
-        txt("PAUSED", 90, 110, "#fff", "center", 16);
+        banner(100, 56, 1);
+        txt("PAUSED", 90, 110, "#ffffff", "center", 16);
         txt("TAP TO RESUME", 90, 134, "#9eefff");
       }
     }

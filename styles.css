@@ -21,6 +21,7 @@
   color-scheme: dark;
   --case: #241838;
   --edge: #3a2a58;
+  --glow: 154, 138, 255; /* red, green, blue of the scene's accent; set by game.js */
 }
 * {
   box-sizing: border-box;
@@ -33,7 +34,10 @@ body {
   margin: 0;
 }
 body {
-  background: radial-gradient(circle at 50% 30%, #22143a, #0c0616 70%);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(var(--glow), 0.16), transparent 60%),
+    radial-gradient(circle at 50% 30%, #2a1848, #0c0616 72%);
+  background-color: #0c0616;
   color: #f2ecff;
   font:
     12px/1.4 "Press Start 2P",
@@ -83,7 +87,8 @@ h1 {
 button {
   font: inherit;
   color: #fff;
-  background: var(--case);
+  background-color: var(--case);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.16), transparent 55%);
   border: 0;
   border-radius: 6px;
   cursor: pointer;
@@ -109,7 +114,7 @@ button:focus-visible {
   padding: 0 7px;
 }
 #bShare {
-  background: #1fa060;
+  background-color: #1fa060;
   color: #02140d;
 }
 
@@ -182,7 +187,7 @@ button:focus-visible {
   font-size: 9px;
 }
 #bInstall {
-  background: #ffd23a;
+  background-color: #ffd23a;
   color: #2a1a00;
 }
 #bInstall[hidden],
@@ -195,11 +200,11 @@ button:focus-visible {
   line-height: 1.8;
 }
 #bSend {
-  background: #1fa060;
+  background-color: #1fa060;
   color: #02140d;
 }
 #bCopy {
-  background: #2c5ad8;
+  background-color: #2c5ad8;
 }
 #bSend[hidden] {
   display: none;
@@ -211,6 +216,7 @@ button:focus-visible {
 /* ---------- Game screen ---------- */
 #screen {
   flex: 1;
+  min-height: 0; /* lets the screen shrink so the buttons always fit below it */
   display: grid;
   place-items: center;
   position: relative;
@@ -222,8 +228,11 @@ button:focus-visible {
   border-radius: 8px;
   overflow: hidden;
   box-shadow:
-    0 0 0 6px #2b1f44,
+    0 0 0 2px #0a0612,
+    0 0 0 6px #33254f,
+    0 0 0 7px #584580,
     0 0 0 9px #0a0612,
+    0 0 34px 6px rgba(var(--glow), 0.35),
     0 12px 40px rgba(0, 0, 0, 0.6);
 }
 
@@ -237,12 +246,15 @@ button:focus-visible {
   touch-action: none;
 }
 
-/* Faint CRT scanlines over the picture. */
+/* Faint CRT scanlines, darker corners and a soft glass reflection. */
 .scan {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.04), transparent 28%),
+    radial-gradient(ellipse at center, transparent 68%, rgba(0, 0, 0, 0.24) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px);
 }
 
 /* ---------- Control buttons under the screen ---------- */
@@ -259,13 +271,13 @@ button:focus-visible {
 }
 #bL,
 #bR {
-  background: #2c5ad8;
+  background-color: #2c5ad8;
 }
 #bToss {
-  background: #9a3ad8;
+  background-color: #9a3ad8;
 }
 #bDrop {
-  background: #ffd23a;
+  background-color: #ffd23a;
   color: #2a1a00;
 }
 
